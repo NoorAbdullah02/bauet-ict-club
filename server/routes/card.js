@@ -238,18 +238,11 @@ router.post('/otp/request', findLimiter, async (req, res) => {
     // queued, never thrown into the request: a slow or unconfigured mailbox must not break the card page
     mail.sendMail({ to: email, ...mail.templates.cardOtp(code, OTP_MINUTES) });
 
-    const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
-    const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
-    if (token && chatId) {
-      fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text: `🔐 <b>BAUET ICT Club Verification Code</b>\n\nCode: <code>${code}</code>\n\nRequested for: <code>${email}</code>\nValid for ${OTP_MINUTES} minutes.`,
-          parse_mode: 'HTML',
-        }),
-      }).catch(() => {});
+    // a card code goes only to the main admin chat (never to every linked admin)
+    const telegram = require('../utils/telegram');
+    const chatId = telegram.mainChatId();
+    if (telegram.configured() && chatId) {
+      telegram.sendMessage(chatId, `🔐 <b>BAUET ICT Club Verification Code</b>\n\nCode: <code>${code}</code>\n\nRequested for: <code>${email}</code>\nValid for ${OTP_MINUTES} minutes.`).catch(() => {});
     }
 
     res.json(generic);

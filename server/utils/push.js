@@ -176,6 +176,8 @@ const TOPIC_OF = { event: 'events', notice: 'notices', project: 'projects', job:
 
 /** Called when the club adds an event, notice, project, job or contest. An urgent notice reaches everyone, even those who switched notices off. */
 const announce = (kind, item) => {
+  // the club's Telegram chats get the same news as the phones, so the group never falls behind the website
+  try { require('./adminAlert').notifyTelegramNews(kind, item).catch(() => {}); } catch { /* Telegram is optional */ }
   const urgent = kind === 'notice' && String(item.priority || '').toLowerCase() === 'urgent';
   const body = item.when || item.summary || 'Tap to read more.';
   const label = item.updated ? (EN_UPDATED[kind] || EN[kind]) : EN[kind]; // an edited notice is not a new one

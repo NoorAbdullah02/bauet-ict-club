@@ -162,6 +162,10 @@ async function initDb() {
       ALTER TABLE admins ADD COLUMN IF NOT EXISTS failed_logins INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE admins ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ;
       ALTER TABLE admins ADD COLUMN IF NOT EXISTS email VARCHAR(255);
+      -- an admin can link their own Telegram chat, so every admin gets the alerts (Admin → Settings)
+      ALTER TABLE admins ADD COLUMN IF NOT EXISTS telegram_chat_id TEXT;
+      ALTER TABLE admins ADD COLUMN IF NOT EXISTS telegram_link_code TEXT;
+      ALTER TABLE admins ADD COLUMN IF NOT EXISTS telegram_link_expires TIMESTAMPTZ;
       ALTER TABLE admins ADD COLUMN IF NOT EXISTS reset_hash TEXT;
       ALTER TABLE admins ADD COLUMN IF NOT EXISTS reset_expires TIMESTAMPTZ;
     `);

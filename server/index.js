@@ -439,38 +439,34 @@ async function start() {
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
     require('./utils/push').status().then((st) => console.log(`Phone notifications: ${st.enabled ? `ON (Firebase project ${st.project}, ${st.phones} phone${st.phones === 1 ? '' : 's'} registered)` : `OFF (${st.problem})`}`)).catch(() => {});
-    const tgToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
-    const tgChatId = process.env.TELEGRAM_CHAT_ID?.trim();
-    if (tgToken) {
+    const tg = require('./utils/telegram');
+    if (tg.configured()) {
       const siteUrl = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || 'https://bauet-ict-club.onrender.com').replace(/\/+$/, '');
       const hookUrl = `${siteUrl}/api/telegram/webhook`;
-      fetch(`https://api.telegram.org/bot${tgToken}/setWebhook?url=${encodeURIComponent(hookUrl)}`)
-        .then((r) => r.json())
-        .then((res) => {
-          if (res.ok) console.log(`Telegram Bot webhook: ACTIVE (${hookUrl})`);
-          else console.warn('Telegram Bot setWebhook rejected:', res.description || res);
-        })
-        .catch((err) => console.warn('Telegram Bot setWebhook error:', err.message));
-      fetch(`https://api.telegram.org/bot${tgToken}/setMyCommands`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          commands: [
-            { command: 'stats', description: '📊 লাইভ মেম্বার ও ভিজিটর পরিসংখ্যান' },
-            { command: 'pending', description: '⏳ পেন্ডিং আবেদন যাচাই ও অনুমোদন' },
-            { command: 'events', description: '📅 আসন্ন ক্লাব ইভেন্ট তালিকা' },
-            { command: 'find', description: '🔍 স্টুডেন্ট আইডি বা নাম সার্চ' },
-            { command: 'backup', description: '💾 ডাটাবেজ ব্যাকআপ ফাইল ডাউনলোড' },
-            { command: 'help', description: '❓ সাহায্য ও সব কমান্ডের গাইড' },
-          ],
-        }),
+      const secret = String(process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
+      tg.call('setWebhook', { url: hookUrl, ...(secret ? { secret_token: secret } : {}), allowed_updates: ['message', 'callback_query'] })
+        .then((r) => {
+          if (r.ok) console.log(`Telegram Bot webhook: ACTIVE (${hookUrl})`);
+          else console.warn('Telegram Bot setWebhook rejected:', r.body?.description || r.status);
+        });
+      // the command menu in Telegram must match what the bot actually understands
+      tg.call('setMyCommands', {
+        commands: [
+          { command: 'stats', description: '📊 লাইভ মেম্বার ও ভিজিটর পরিসংখ্যান' },
+          { command: 'pending', description: '⏳ পেন্ডিং আবেদন যাচাই ও অনুমোদন' },
+          { command: 'events', description: '📅 আসন্ন ক্লাব ইভেন্ট তালিকা' },
+          { command: 'find', description: '🔍 স্টুডেন্ট আইডি বা নাম সার্চ' },
+          { command: 'backup', description: '💾 ডাটাবেজ ব্যাকআপ ফাইল ডাউনলোড' },
+          { command: 'link', description: '🔗 কোড দিয়ে এই চ্যাটে অ্যালার্ট চালু করুন' },
+          { command: 'unlink', description: '🔕 এই চ্যাটের অ্যালার্ট বন্ধ করুন' },
+          { command: 'help', description: '❓ সাহায্য ও সব কমান্ডের গাইড' },
+        ],
       }).catch(() => {});
-      fetch(`https://api.telegram.org/bot${tgToken}/setChatMenuButton`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ menu_button: { type: 'commands' } }),
+      tg.call('setChatMenuButton', { menu_button: { type: 'commands' } }).catch(() => {});
+      tg.recipients().then((list) => {
+        if (!list.length) console.warn('Telegram Bot warning: no chat yet — set TELEGRAM_CHAT_ID, or link an admin chat with /link <code>.');
+        else console.log(`Telegram Bot: ${list.length} chat${list.length === 1 ? '' : 's'} get the alerts and club news`);
       }).catch(() => {});
-      if (!tgChatId) console.warn('Telegram Bot warning: TELEGRAM_CHAT_ID is not set, so bot alerts and replies are disabled.');
     } else {
       console.warn('Telegram Bot: OFF (TELEGRAM_BOT_TOKEN is not set in environment)');
     }

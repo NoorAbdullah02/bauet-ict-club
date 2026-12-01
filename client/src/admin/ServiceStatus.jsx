@@ -14,6 +14,8 @@ export default function ServiceStatus() {
   const [tg, setTg] = useState(null);
   const [to, setTo] = useState('');
   const [busy, setBusy] = useState(false);
+  const [link, setLink] = useState(null); // one-time code for this admin's own Telegram chat
+  const [linking, setLinking] = useState(false);
 
   const load = () => {
     api.get('/email/status').then((r) => setMail(r.data)).catch(() => setMail({ configured: false }));
@@ -29,6 +31,21 @@ export default function ServiceStatus() {
     try { await api.post('/email/test', { to }); toast.success(`Test email sent to ${to}`); load(); }
     catch (err) { toast.error(err.response?.data?.error || 'Could not send'); }
     setBusy(false);
+  };
+
+  /** A one-time code: send `/link CODE` to the bot from your own Telegram and this chat gets every alert too. */
+  const getLinkCode = async () => {
+    setLinking(true);
+    try {
+      const r = await api.post('/telegram/link-code');
+      setLink(r.data);
+      if (r.data?.linked) toast('Your chat is already linked; this new code replaces the old one.', { icon: 'ℹ️' });
+    } catch (err) { toast.error(err.response?.data?.error || 'Could not create a link code'); }
+    setLinking(false);
+  };
+  const unlinkMine = async () => {
+    try { await api.post('/telegram/unlink'); toast.success('This chat will not get the alerts any more'); setLink(null); load(); }
+    catch (err) { toast.error(err.response?.data?.error || 'Could not unlink'); }
   };
 
   return (
@@ -74,15 +91,37 @@ export default function ServiceStatus() {
       <div className="flex gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sky-600"><Send size={18} /></span>
         <div className="min-w-0 text-sm">
-          <div className="flex items-center gap-2 font-semibold text-fg"><Dot ok={tg?.ok} /> Telegram bot {tg === null ? '…' : !tg.configured ? 'not set up' : !tg.chatIdSet ? 'on, chat id missing' : tg.webhook?.set ? 'connected (webhook live)' : 'on, webhook not set'}</div>
+          <div className="flex items-center gap-2 font-semibold text-fg"><Dot ok={tg?.ok} /> Telegram bot {tg === null ? '…' : !tg.configured ? 'not set up' : !tg.chatIdSet ? 'on, no chat yet' : tg.webhook?.set ? 'connected (webhook live)' : 'on, webhook not set'}</div>
           <p className="mt-1 text-fg2">{tg?.configured
             ? <>
-                {tg.chatIdSet ? 'Admin alerts, application notices and /backup work in your chat.' : 'Add TELEGRAM_CHAT_ID to .env so the bot knows which chat to answer.'}
+                {tg.recipients > 0
+                  ? `${tg.recipients} chat${tg.recipients === 1 ? '' : 's'} get every application alert, new event, notice, job, contest and project${tg.linked?.length ? ` — linked admins: ${tg.linked.join(', ')}` : ''}.`
+                  : 'No chat is set yet: add TELEGRAM_CHAT_ID to .env, or link your own chat below.'}
                 {tg.webhook?.set ? <> Webhook on {tg.webhook.host}{tg.webhook.pending > 0 ? `, ${tg.webhook.pending} update(s) queued` : ''}.</> : ' The webhook is set automatically when the server starts; redeploy if Telegram shows none.'}
                 {tg.webhook?.lastError && <b className="mt-1 block text-red-500">{tg.webhook.lastError}</b>}
                 {tg.webhook?.error && <b className="mt-1 block text-red-500">{tg.webhook.error}</b>}
               </>
             : <>Add <code className="text-accent">TELEGRAM_BOT_TOKEN</code> (from @BotFather) and <code className="text-accent">TELEGRAM_CHAT_ID</code> to <code>.env</code> and restart. Until then Telegram alerts are off.</>}</p>
+
+          {tg?.configured && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button onClick={getLinkCode} disabled={linking} className="flex items-center gap-1.5 rounded-lg bg-sky-500/10 px-3 py-1.5 text-xs font-semibold text-sky-600 transition hover:bg-sky-500/20 disabled:opacity-40">
+                {linking ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} Get link code
+              </button>
+              <button onClick={unlinkMine} className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-fg2 transition hover:border-tech hover:text-tech">Unlink my chat</button>
+            </div>
+          )}
+
+          {link && (
+            <div className="mt-3 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3">
+              <p className="text-xs text-fg2">Open Telegram{link.bot ? <> and send this to <b>@{link.bot}</b></> : ' and send this to the club bot'}, within {link.minutes} minutes:</p>
+              <div className="mt-1.5 flex items-center gap-2">
+                <code className="rounded-lg bg-surface px-2.5 py-1 font-mono text-sm text-fg">/link {link.code}</code>
+                <button onClick={() => { navigator.clipboard?.writeText(`/link ${link.code}`); toast.success('Copied'); }} className="text-xs font-semibold text-tech">Copy</button>
+              </div>
+              <p className="mt-1.5 text-[11px] text-muted">It works once. Send /unlink to the bot any time to stop the alerts in that chat.</p>
+            </div>
+          )}
         </div>
       </div>
     </Panel>

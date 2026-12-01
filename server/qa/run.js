@@ -37,10 +37,19 @@ const fill = (fields, i) => Object.fromEntries(fields.filter((f) => f.type !== '
   // a pretend payment company: opens sessions, and answers "is this payment real?" from the val_id the test sends ("val-<tran>-<amount>")
   const http = require('http');
   const mails = []; let mailLimit = true;
+  const tgSent = []; // every message the server asked Telegram to send (the bot API is stood in below)
   const gw = http.createServer((req, res) => {
     let raw = ''; req.on('data', (c) => { raw += c; });
     req.on('end', () => {
       const url = new URL(req.url, 'http://x'); res.setHeader('content-type', 'application/json');
+      if (url.pathname.startsWith('/botqa-bot-token/')) { // a pretend Telegram Bot API
+        const method = url.pathname.split('/').pop();
+        let b = {}; try { b = JSON.parse(raw || '{}'); } catch { /* not json */ }
+        if (method === 'sendMessage') tgSent.push({ chat_id: String(b.chat_id), text: String(b.text || ''), keyboard: b.reply_markup || null });
+        if (method === 'getWebhookInfo') return res.end(JSON.stringify({ ok: true, result: { url: 'https://qa.example/api/telegram/webhook', pending_update_count: 0 } }));
+        if (method === 'getMe') return res.end(JSON.stringify({ ok: true, result: { username: 'qa_club_bot', is_bot: true } }));
+        return res.end(JSON.stringify({ ok: true, result: true }));
+      }
       if (req.method === 'POST' && url.pathname === '/gwprocess/v4/api.php') {
         const f = new URLSearchParams(raw);
         if (f.get('store_id') !== 'qa_store' || f.get('store_passwd') !== 'qa_pass' || f.get('currency') !== 'BDT') return res.end(JSON.stringify({ status: 'FAILED', failedreason: 'bad store' }));
@@ -78,7 +87,7 @@ const fill = (fields, i) => Object.fromEntries(fields.filter((f) => f.type !== '
   });
   await new Promise((r) => gw.listen(0, '127.0.0.1', r));
   const GW = `http://127.0.0.1:${gw.address().port}`;
-  const srv = spawn(process.execPath, [path.join(__dirname, 'harness.js')], { env: { ...process.env, GROQ_API_KEY: '', QA_BREVO_KEY: 'qa-brevo-key', MAIL_FROM: 'club@example.org', ADMIN_NOTIFY_EMAIL: 'owner@qa-club.dev', BREVO_API_BASE: GW, QA_PORT: PORT, SSLCOMMERZ_STORE_ID: 'qa_store', SSLCOMMERZ_STORE_PASSWD: 'qa_pass', SSLCOMMERZ_BASE: GW, REMOTIVE_URL: `${GW}/remotive`, REMOTEOK_URL: `${GW}/remoteok` }, stdio: 'ignore' });
+  const srv = spawn(process.execPath, [path.join(__dirname, 'harness.js')], { env: { ...process.env, GROQ_API_KEY: '', QA_BREVO_KEY: 'qa-brevo-key', MAIL_FROM: 'club@example.org', ADMIN_NOTIFY_EMAIL: 'owner@qa-club.dev', BREVO_API_BASE: GW, QA_PORT: PORT, SSLCOMMERZ_STORE_ID: 'qa_store', SSLCOMMERZ_STORE_PASSWD: 'qa_pass', SSLCOMMERZ_BASE: GW, REMOTIVE_URL: `${GW}/remotive`, REMOTEOK_URL: `${GW}/remoteok`, TELEGRAM_BOT_TOKEN: 'qa-bot-token', TELEGRAM_CHAT_ID: '100200300', TELEGRAM_API_BASE: GW, TELEGRAM_BOT_USERNAME: 'qa_club_bot' }, stdio: 'ignore' });
   try {
     for (let i = 0; i < 60; i++) { try { if ((await fetch(`${B}/api/health`)).ok) break; } catch { /* booting */ } await new Promise((r) => setTimeout(r, 1000)); }
 
@@ -803,6 +812,57 @@ const fill = (fields, i) => Object.fromEntries(fields.filter((f) => f.type !== '
       await new Promise((r) => setTimeout(r, 1500));
       ok(mails.filter((m) => m.subject === 'Updated event: Quokka Room Change').length === beforeEvents, 'featuring an event does not email anyone');
       await call('DELETE', `/api/events/${moved.j.id}`, undefined, T);
+    }
+
+    // ---- Telegram: the main chat and every linked admin hear about applications and club news ----
+    {
+      const until = async (fn, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 120)); } return null; };
+      const application = (email, sid) => ({ type: 'general', full_name: 'Telegram Tester', student_id: sid, batch: '24', department: 'ICE', phone: '01712345678', email, gender: 'Male', interests: ['Coding'], experience: 'Beginner' });
+
+      ok((await call('GET', '/api/telegram/status')).s === 401, 'the Telegram status needs an admin login');
+      const st = (await call('GET', '/api/telegram/status', undefined, T)).j || {};
+      ok(st.configured === true && st.chatIdSet === true && st.recipients >= 1, 'the bot is connected and knows at least one chat', st);
+
+      ok((await call('POST', '/api/registrations', application('tg-one@qa-club.dev', 'TG2401'))).s === 201, 'an application arrives');
+      ok(!!(await until(() => tgSent.find((m) => m.chat_id === '100200300' && /New General Member Application/.test(m.text)))), 'a new application is sent to the main admin chat on Telegram');
+
+      ok((await call('POST', '/api/telegram/link-code', {})).s === 401, 'a link code needs an admin login');
+      const lc = await call('POST', '/api/telegram/link-code', {}, T);
+      ok(lc.s === 200 && /^\d{6}$/.test(lc.j?.code || '') && lc.j?.bot === 'qa_club_bot', 'an admin can get a one-time link code for their own chat', lc.j);
+
+      await call('POST', '/api/telegram/webhook', { message: { chat: { id: 777000111 }, text: '/link 000000', from: { username: 'qa_editor' } } });
+      ok(!!(await until(() => tgSent.find((m) => m.chat_id === '777000111' && /wrong or has expired/.test(m.text)))), 'a wrong link code is refused politely');
+      await call('POST', '/api/telegram/webhook', { message: { chat: { id: 777000111 }, text: `/link ${lc.j.code}`, from: { username: 'qa_editor' } } });
+      ok(!!(await until(() => tgSent.find((m) => m.chat_id === '777000111' && /Linked/.test(m.text)))), 'the admin chat is told it is linked');
+      const st2 = (await call('GET', '/api/telegram/status', undefined, T)).j || {};
+      ok(st2.recipients === 2 && st2.linked?.includes('admin'), 'the status counts every admin chat that gets the alerts', st2);
+
+      ok((await call('POST', '/api/registrations', application('tg-two@qa-club.dev', 'TG2402'))).s === 201, 'a second application arrives');
+      ok(!!(await until(() => tgSent.find((m) => m.chat_id === '777000111' && /New General Member Application/.test(m.text)))), 'a linked admin gets the same application alert');
+
+      const nw = await call('POST', '/api/notices', { title: 'Quokka Telegram Notice', content: 'Doors open at 4.' }, T);
+      ok(nw.s === 201, 'a notice can be posted', nw.j);
+      ok(!!(await until(() => tgSent.find((m) => /New notice: Quokka Telegram Notice/.test(m.text)))), 'a new notice is posted to Telegram');
+      await call('PUT', `/api/notices/${nw.j.id}`, { content: 'Doors open at 5.' }, T);
+      ok(!!(await until(() => tgSent.find((m) => /Notice updated: Quokka Telegram Notice/.test(m.text)))), 'a corrected notice is posted to Telegram too');
+      await call('DELETE', `/api/notices/${nw.j.id}`, undefined, T);
+
+      await call('POST', '/api/telegram/webhook', { message: { chat: { id: 777000111 }, text: '/stats', from: { username: 'qa_editor' } } });
+      const statsMsg = await until(() => tgSent.find((m) => m.chat_id === '777000111' && /Live Pulse/.test(m.text)));
+      ok(!!statsMsg, 'a linked admin can ask the bot for the live stats', statsMsg ? undefined : tgSent.filter((m) => m.chat_id === '777000111').slice(-3));
+      await call('POST', '/api/telegram/webhook', { message: { chat: { id: 999000111 }, text: '/stats', from: { username: 'stranger' } } });
+      const stranger = await until(() => tgSent.find((m) => m.chat_id === '999000111'));
+      ok(!!stranger && /not linked yet/.test(stranger.text) && !/Live Pulse/.test(stranger.text), 'a stranger chat gets no data, only linking instructions');
+
+      ok((await call('POST', '/api/telegram/unlink', {}, T)).s === 200, 'an admin can unlink their own chat');
+      const st3 = (await call('GET', '/api/telegram/status', undefined, T)).j || {};
+      ok(st3.recipients === 1, 'an unlinked chat stops getting the alerts', st3);
+      const pulses = () => tgSent.filter((m) => m.chat_id === '777000111' && /Live Pulse/.test(m.text)).length;
+      const pulseCount = pulses();
+      await call('POST', '/api/telegram/webhook', { message: { chat: { id: 777000111 }, text: '/stats', from: { username: 'qa_editor' } } });
+      await new Promise((r) => setTimeout(r, 900));
+      ok(!!(await until(() => tgSent.find((m) => m.chat_id === '777000111' && /not linked yet/.test(m.text)))), 'an unlinked chat is told how to link again');
+      ok(pulses() === pulseCount, 'an unlinked chat can no longer use the bot');
     }
 
     // resource library

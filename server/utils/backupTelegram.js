@@ -20,9 +20,9 @@ async function zipEntriesToBuffer(entries) {
  * into the authorized Telegram admin chat/group as a document.
  */
 async function sendBackupToTelegram({ caption } = {}) {
-  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
-  const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
-  if (!token || !chatId) {
+  const telegram = require('./telegram');
+  const chatId = telegram.mainChatId(); // the whole database goes only to the main admin chat, never to everyone
+  if (!telegram.configured() || !chatId) {
     return { ok: false, error: 'Telegram bot credentials not configured' };
   }
 
@@ -38,7 +38,7 @@ async function sendBackupToTelegram({ caption } = {}) {
     form.append('parse_mode', 'HTML');
     form.append('document', new Blob([zipBuf], { type: 'application/zip' }), filename);
 
-    const res = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, {
+    const res = await fetch(telegram.url('sendDocument'), {
       method: 'POST',
       body: form,
       signal: AbortSignal.timeout(30000),

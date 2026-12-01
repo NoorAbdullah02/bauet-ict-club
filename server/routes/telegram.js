@@ -2,6 +2,7 @@ const express = require('express');
 const pool = require('../config/db');
 const { authMiddleware } = require('../middleware/auth');
 const { sendBackupToTelegram } = require('../utils/backupTelegram');
+const telegram = require('../utils/telegram');
 
 const router = express.Router();
 
@@ -13,46 +14,12 @@ const baseSiteUrl = () => {
 };
 
 async function replyTelegram(chatId, text, inlineKeyboard = null) {
-  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
-  if (!token) return false;
-  try {
-    const payload = {
-      chat_id: chatId,
-      text,
-      parse_mode: 'HTML',
-      disable_web_page_preview: true,
-    };
-    if (inlineKeyboard?.length) {
-      payload.reply_markup = { inline_keyboard: inlineKeyboard };
-    }
-    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) {
-      const errBody = await res.text().catch(() => '');
-      console.warn(`replyTelegram HTTP ${res.status}:`, errBody);
-    }
-    return res.ok;
-  } catch (err) {
-    console.warn('replyTelegram failed:', err.message);
-    return false;
-  }
+  return telegram.sendMessage(chatId, text, inlineKeyboard);
 }
 
 async function answerCallbackQuery(callbackQueryId, text) {
-  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
-  if (!token) return false;
-  try {
-    await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ callback_query_id: callbackQueryId, text }),
-      signal: AbortSignal.timeout(4000),
-    });
-  } catch {}
+  const r = await telegram.call('answerCallbackQuery', { callback_query_id: callbackQueryId, text }, 4000);
+  return r.ok;
 }
 
 let statusCache = { at: 0, value: null };
@@ -62,17 +29,16 @@ let statusCache = { at: 0, value: null };
  * The token and chat id never leave the server — only whether each is set, plus Telegram's own webhook health.
  */
 router.get('/status', authMiddleware, async (_req, res) => {
-  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
-  const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
-  if (!token) return res.json({ configured: false, chatIdSet: !!chatId, webhook: { set: false }, ok: false });
+  if (!telegram.configured()) {
+    return res.json({ configured: false, chatIdSet: telegram.envChatIds().length > 0, chats: telegram.envChatIds().length, linked: [], recipients: 0, webhook: { set: false }, ok: false });
+  }
   if (statusCache.value && Date.now() - statusCache.at < 60_000) return res.json(statusCache.value);
 
   let webhook = { set: false };
   try {
-    const r = await fetch(`https://api.telegram.org/bot${token}/getWebhookInfo`, { signal: AbortSignal.timeout(6000) });
-    const body = await r.json().catch(() => ({}));
-    if (body.ok) {
-      const info = body.result || {};
+    const r = await telegram.call('getWebhookInfo', {});
+    if (r.ok) {
+      const info = r.body.result || {};
       webhook = {
         set: !!info.url,
         // the webhook path is a bearer secret, so only the host is reported
@@ -82,29 +48,79 @@ router.get('/status', authMiddleware, async (_req, res) => {
         lastErrorAt: info.last_error_date ? new Date(info.last_error_date * 1000).toISOString() : null,
       };
     } else {
-      webhook = { set: false, error: 'Telegram rejected the bot token' };
+      webhook = { set: false, error: r.status === 401 ? 'Telegram rejected the bot token' : (r.body?.description || 'Telegram did not answer') };
     }
   } catch {
     webhook = { set: false, error: 'Telegram did not answer' };
   }
 
-  const value = { configured: true, chatIdSet: !!chatId, webhook, ok: !!chatId && webhook.set && !webhook.lastError };
+  const linked = await telegram.linkedChats();
+  const chats = telegram.envChatIds().length;
+  const value = {
+    configured: true,
+    chatIdSet: chats + linked.length > 0,
+    chats,
+    linked: linked.map((a) => a.username),
+    recipients: chats + linked.length,
+    bot: process.env.TELEGRAM_BOT_USERNAME || null,
+    webhook,
+    ok: chats + linked.length > 0 && webhook.set && !webhook.lastError,
+  };
   statusCache = { at: Date.now(), value };
   res.json(value);
 });
 
+/**
+ * Admin: a one-time code to link this admin's own Telegram chat, so every admin — not only the main
+ * group — gets the alerts. Send `/link CODE` to the bot from that chat. Valid for 15 minutes, single use.
+ */
+router.post('/link-code', authMiddleware, async (req, res) => {
+  if (!telegram.configured()) return res.status(409).json({ error: 'Add TELEGRAM_BOT_TOKEN to the server .env first.' });
+  const code = String(require('crypto').randomInt(100000, 1000000));
+  const minutes = 15;
+  const expires = new Date(Date.now() + minutes * 60 * 1000);
+  try {
+    await pool.query('UPDATE admins SET telegram_link_code = $1, telegram_link_expires = $2 WHERE id = $3', [code, expires, req.user.id]);
+    const me = (await pool.query('SELECT telegram_chat_id FROM admins WHERE id = $1', [req.user.id])).rows[0];
+    res.json({
+      code,
+      minutes,
+      expires_at: expires.toISOString(),
+      bot: process.env.TELEGRAM_BOT_USERNAME || null,
+      linked: !!me?.telegram_chat_id,
+    });
+  } catch (e) {
+    res.status(500).json({ error: 'Could not create a link code' });
+  }
+});
+
+/** Admin: stop sending this admin's own chat the alerts (the main chat keeps its alerts). */
+router.post('/unlink', authMiddleware, async (req, res) => {
+  try {
+    await pool.query('UPDATE admins SET telegram_chat_id = NULL, telegram_link_code = NULL, telegram_link_expires = NULL WHERE id = $1', [req.user.id]);
+    statusCache.at = 0;
+    res.json({ ok: true, linked: false });
+  } catch (e) {
+    res.status(500).json({ error: 'Could not unlink this chat' });
+  }
+});
+
 router.post('/webhook', async (req, res) => {
+  // an optional shared secret (TELEGRAM_WEBHOOK_SECRET) stops strangers from posting fake updates
+  const secret = String(process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
+  if (secret && req.get('x-telegram-bot-api-secret-token') !== secret) return res.status(401).json({ error: 'Unauthorized' });
   res.status(200).json({ ok: true }); // Telegram expects quick 200 OK
 
   const update = req.body || {};
-  const authorizedChatId = process.env.TELEGRAM_CHAT_ID?.trim();
-  if (!authorizedChatId) return;
 
   // Handle Button Callback Queries (e.g. approve)
   if (update.callback_query) {
     const cb = update.callback_query;
     const fromChatId = String(cb.message?.chat?.id || '');
-    if (authorizedChatId && fromChatId !== authorizedChatId) return;
+    if (!(await telegram.isAllowed(fromChatId))) {
+      await answerCallbackQuery(cb.id, 'This chat is not allowed to use this bot yet.');
+      return;
+    }
 
     const data = String(cb.data || '');
 
@@ -185,11 +201,36 @@ router.post('/webhook', async (req, res) => {
   if (!msg || !msg.text) return;
 
   const chatId = String(msg.chat.id);
-  if (authorizedChatId && chatId !== authorizedChatId) {
-    return; // Ignore unauthorized chats
+  const rawText = msg.text.trim();
+
+  // /link <code>: any chat may try a one-time code from Admin → Settings, so every admin gets the alerts
+  const link = /^\/link(?:@\w+)?\s+(\d{6})$/i.exec(rawText);
+  if (link) {
+    try {
+      const { rows } = await pool.query(
+        'SELECT id, username FROM admins WHERE telegram_link_code = $1 AND telegram_link_expires > NOW()',
+        [link[1]]
+      );
+      if (!rows.length) {
+        await replyTelegram(chatId, '❌ That code is wrong or has expired. Get a fresh one in Admin → Settings → Telegram.');
+        return;
+      }
+      const admin = rows[0];
+      await pool.query('UPDATE admins SET telegram_chat_id = NULL WHERE telegram_chat_id = $1 AND id <> $2', [chatId, admin.id]);
+      await pool.query('UPDATE admins SET telegram_chat_id = $1, telegram_link_code = NULL, telegram_link_expires = NULL WHERE id = $2', [chatId, admin.id]);
+      statusCache.at = 0;
+      await replyTelegram(chatId, `✅ <b>Linked</b>\n\nThis chat now gets every club alert and news item as <b>${esc(admin.username)}</b>. Send /help for the commands.`);
+    } catch (e) {
+      await replyTelegram(chatId, '⚠️ Could not link this chat. Please try again in a moment.');
+    }
+    return;
   }
 
-  const rawText = msg.text.trim();
+  // every other command needs a linked chat: the environment's chats or an admin's own chat
+  if (!(await telegram.isAllowed(chatId))) {
+    await replyTelegram(chatId, `🔒 This chat is not linked yet.\n\nAdmins: open <b>Admin → Settings → Telegram</b>, press “Get link code”, then send <code>/link YOUR_CODE</code> here.\n\nThis chat's id is <code>${esc(chatId)}</code> — the main admin can also add it to <code>TELEGRAM_ADMIN_CHAT_IDS</code>.`);
+    return;
+  }
   const rawCmd = rawText.split(/\s+/)[0].toLowerCase();
   const cmdBase = rawCmd.split('@')[0];
   const command = cmdBase.startsWith('/') ? cmdBase : (['start', 'help', 'stats', 'pending', 'find', 'events', 'backup'].includes(cmdBase) ? `/${cmdBase}` : rawCmd);
@@ -205,8 +246,30 @@ router.post('/webhook', async (req, res) => {
 🔍 <b>/find</b> <i>&lt;id or name&gt;</i> — Search member card or application
 📅 <b>/events</b> — Upcoming club events summary
 💾 <b>/backup</b> — Instant database backup sent to this chat
-❓ <b>/help</b> — Show this command guide`;
+🔗 <b>/link</b> <i>&lt;code&gt;</i> — Get this chat every alert (code from Admin → Settings → Telegram)
+🔕 <b>/unlink</b> — Stop the alerts in this chat
+❓ <b>/help</b> — Show this command guide
+
+<i>New events, notices, jobs, contests and projects — and corrections to them — are posted here automatically.</i>`;
     await replyTelegram(chatId, helpMsg);
+    return;
+  }
+
+  // /link without a code: point at the Settings page instead of failing silently
+  if (command === '/link') {
+    await replyTelegram(chatId, 'Send <code>/link YOUR_CODE</code>. Get the code in <b>Admin → Settings → Telegram</b> → “Get link code”. It is valid for 15 minutes and works once.');
+    return;
+  }
+
+  // /unlink: this chat stops getting alerts (the main TELEGRAM_CHAT_ID chat always keeps them)
+  if (command === '/unlink') {
+    try {
+      await pool.query('UPDATE admins SET telegram_chat_id = NULL, telegram_link_code = NULL, telegram_link_expires = NULL WHERE telegram_chat_id = $1', [chatId]);
+      statusCache.at = 0;
+      await replyTelegram(chatId, '🔕 This chat will not get club alerts any more. You can link it again with a fresh code.');
+    } catch {
+      await replyTelegram(chatId, '⚠️ Could not unlink this chat. Please try again in a moment.');
+    }
     return;
   }
 
@@ -218,7 +281,7 @@ router.post('/webhook', async (req, res) => {
         pool.query("SELECT COUNT(*) AS c FROM registrations WHERE status = 'pending' AND deleted_at IS NULL"),
         pool.query("SELECT COUNT(*) AS c FROM events WHERE deleted_at IS NULL AND date >= CURRENT_DATE"),
         pool.query("SELECT COUNT(*) AS c FROM event_registrations WHERE deleted_at IS NULL"),
-        pool.query("SELECT COUNT(*) AS c FROM page_views WHERE created_at >= CURRENT_DATE"),
+        pool.query("SELECT COUNT(*) AS c FROM page_views WHERE day = CURRENT_DATE AND NOT COALESCE(is_bot, FALSE)"),
       ]);
 
       const statsMsg = `📊 <b>BAUET ICT Club — Live Pulse</b>
@@ -227,7 +290,7 @@ router.post('/webhook', async (req, res) => {
 ⏳ <b>Pending Applications:</b> ${pendingCount.rows[0]?.c || 0}
 📅 <b>Upcoming Events:</b> ${eventsCount.rows[0]?.c || 0}
 🎟️ <b>Total Event Sign-ups:</b> ${signupsCount.rows[0]?.c || 0}
-🌐 <b>Today's Web Visitors:</b> ${todayViews.rows[0]?.c || 0}`;
+🌐 <b>Page views today:</b> ${todayViews.rows[0]?.c || 0}`;
 
       const buttons = [[{ text: '🔗 Open Admin Console', url: `${baseSiteUrl()}/admin` }]];
       await replyTelegram(chatId, statsMsg, buttons);
