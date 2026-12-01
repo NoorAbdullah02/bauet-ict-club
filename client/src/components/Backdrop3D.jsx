@@ -49,7 +49,9 @@ export default function Backdrop3D({ variant = 'orbs', className }) {
         ? requestIdleCallback(() => setReady(true), { timeout: 3000 })
         : setTimeout(() => setReady(true), 1500);
     };
-    const go = () => { wait = setTimeout(arm, 700); };
+    // a long breath after load: three.js takes a moment to parse, and that moment must not land while the
+    // visitor is reading the hero or making their first scroll
+    const go = () => { wait = setTimeout(arm, 1800); };
     if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
     return () => {
       window.removeEventListener('load', go);
