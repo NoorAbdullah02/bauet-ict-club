@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { thumb, portrait } from '../lib/img';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { Users, Shield, Star, Crown, Award, ChevronRight, IdCard, GraduationCap, Mail } from 'lucide-react';
+import { Users, Shield, Star, Crown, Award, ChevronRight, IdCard, GraduationCap, Mail, CalendarDays } from 'lucide-react';
 import { Facebook, Github, Linkedin } from '../lib/brandIcons';
 import { useInView } from 'react-intersection-observer';
 import useStore from '../context/store';
@@ -336,8 +336,9 @@ export default function Team() {
           transition: transform 0.4s var(--ease), border-color 0.3s, box-shadow 0.4s; }
         .vp-card:hover { transform: translateY(-5px); border-color: rgba(var(--tech-rgb),0.7); box-shadow: 0 18px 44px rgba(0,0,0,0.35), 0 0 30px rgba(var(--tech-rgb),0.2); }
         .vp-name { margin-top: 12px; font-size: 17px; font-weight: 700; color: #fff; font-family: var(--font-display); line-height: 1.25; }
-        .vp-role { display: inline-block; margin-top: 8px; max-width: 100%; padding: 5px 12px; border-radius: 10px; font-size: 11px; font-weight: 700;
-          letter-spacing: 0.3px; line-height: 1.35; color: #fff; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22); }
+        .vp-role { display: inline-flex; align-items: center; justify-content: center; gap: 5px; margin-top: 10px; max-width: 100%; padding: 6px 13px; border-radius: 999px;
+          font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; line-height: 1.4; text-align: center; color: #fff;
+          background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22); }
       `}</style>
 
       <div className="container">
@@ -386,42 +387,72 @@ export default function Team() {
             initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.25 }}>
 
-            {/* President & VPs Banner */}
+            {/* President & VPs Banner: one deep navy card with a lit portrait, the session it leads and the VPs below it */}
             {(committee.presidents.length > 0 || committee.vps.length > 0) && (
               <div style={{
-                background: 'linear-gradient(135deg, var(--navy) 0%, var(--navy-light) 50%, var(--navy) 100%)',
-                borderRadius: 24, padding: soloLeader ? '30px 24px 28px' : '36px 24px 32px',
-                margin: '0 auto 36px', maxWidth: soloLeader ? 620 : 1040,
-                textAlign: 'center', border: '1px solid rgba(var(--accent-rgb),0.25)',
-                position: 'relative', overflow: 'hidden',
-                boxShadow: '0 22px 60px rgba(15,23,60,0.18)',
+                position: 'relative', overflow: 'hidden', textAlign: 'center',
+                margin: '0 auto 38px', maxWidth: soloLeader ? 700 : 1040, borderRadius: 28,
+                background: 'linear-gradient(165deg, var(--navy) 0%, var(--navy-light) 52%, var(--navy) 100%)',
+                border: '1px solid rgba(var(--accent-rgb),0.30)',
+                boxShadow: '0 26px 70px rgba(10,18,48,0.28)',
               }}>
-                <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 60% 80% at 50% 0%, rgba(var(--accent-rgb),0.28), transparent 70%)', pointerEvents: 'none' }} />
-                {/* soft rings so a one-person banner still feels designed, not half-empty */}
-                <div style={{ position: 'absolute', width: 420, height: 420, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.07)', top: -170, left: '50%', transform: 'translateX(-50%)', pointerEvents: 'none' }} />
-                <div style={{ position: 'absolute', width: 620, height: 620, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.05)', top: -270, left: '50%', transform: 'translateX(-50%)', pointerEvents: 'none' }} />
-                <div style={{ position: 'relative' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginBottom: 22 }}>
-                    <span style={{ height: 1, width: 44, background: 'rgba(255,255,255,0.22)' }} />
-                    <span style={{ fontSize: 11.5, color: 'var(--tech)', textTransform: 'uppercase', letterSpacing: 3, fontWeight: 700 }}>Leadership</span>
-                    <span style={{ height: 1, width: 44, background: 'rgba(255,255,255,0.22)' }} />
+                <div style={{ height: 4, background: 'linear-gradient(90deg, #35D989, #38C8F0, #8B5CF6, #FF6B8A)' }} />
+                <div aria-hidden style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 60% 78% at 50% 0%, rgba(var(--accent-rgb),0.34), transparent 72%)', pointerEvents: 'none' }} />
+                <div aria-hidden style={{ position: 'absolute', inset: 0, backgroundImage: 'radial-gradient(rgba(255,255,255,0.10) 1px, transparent 1px)', backgroundSize: '18px 18px', WebkitMaskImage: 'radial-gradient(ellipse 65% 60% at 50% 25%, #000, transparent 78%)', maskImage: 'radial-gradient(ellipse 65% 60% at 50% 25%, #000, transparent 78%)', pointerEvents: 'none' }} />
+                <div aria-hidden style={{ position: 'absolute', width: 460, height: 460, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.08)', top: -230, left: '50%', transform: 'translateX(-50%)', pointerEvents: 'none' }} />
+                <div aria-hidden style={{ position: 'absolute', width: 700, height: 700, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.05)', top: -350, left: '50%', transform: 'translateX(-50%)', pointerEvents: 'none' }} />
+                <div style={{ position: 'relative', padding: soloLeader ? '30px 20px 30px' : '32px 24px 32px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 12, marginBottom: 26 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+                      <span style={{ height: 1, width: 34, background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.35))' }} />
+                      <Star size={12} color="#FFD37A" fill="#FFD37A" />
+                      <span style={{ fontSize: 11.5, color: '#fff', textTransform: 'uppercase', letterSpacing: 3.4, fontWeight: 700 }}>Leadership</span>
+                      <span style={{ height: 1, width: 34, background: 'linear-gradient(270deg, transparent, rgba(255,255,255,0.35))' }} />
+                    </span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'center', gap: 28, flexWrap: 'wrap', marginBottom: committee.vps.length ? 26 : 0 }}>
+
+                  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-start', gap: soloLeader ? 0 : 34, flexWrap: 'wrap', marginBottom: committee.vps.length ? 28 : 0 }}>
                     {committee.presidents.map((p) => (
-                      <div key={p.name}>
-                        <Avatar person={p} size={100} ring />
-                        <div style={{ fontSize: 24, fontWeight: 700, color: '#fff', fontFamily: 'var(--font-display)', marginTop: 14 }}>{p.name}</div>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', marginTop: 8, padding: '5px 14px', borderRadius: 999, background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.28)', fontSize: 11, fontWeight: 700, letterSpacing: 0.8, textTransform: 'uppercase', color: '#fff' }}>{p.title}</div>
+                      <div key={p.name} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 210 }}>
+                        <div style={{ position: 'relative' }}>
+                          <div style={{ padding: 5, borderRadius: '50%', background: 'conic-gradient(from 210deg, #FFD37A, #38C8F0, #8B5CF6, #35D989, #FFD37A)', boxShadow: '0 18px 46px rgba(56,200,240,0.35)' }}>
+                            <Avatar person={p} size={soloLeader ? 136 : 112} />
+                          </div>
+                          <span aria-hidden style={{ position: 'absolute', right: -3, bottom: -3, width: 40, height: 40, display: 'grid', placeItems: 'center', borderRadius: '50%', background: 'linear-gradient(160deg,#16295F,#0A1238)', border: '1px solid rgba(255,211,122,0.55)', color: '#FFD37A', boxShadow: '0 10px 24px rgba(0,0,0,0.45)' }}>
+                            <Crown size={18} />
+                          </span>
+                        </div>
+                        <div style={{ marginTop: 18, fontSize: soloLeader ? 30 : 25, fontWeight: 700, color: '#fff', fontFamily: 'var(--font-display)', lineHeight: 1.15, letterSpacing: 0.2, textShadow: '0 2px 20px rgba(0,0,0,0.35)' }}>{p.name}</div>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, marginTop: 10, padding: '6px 16px', borderRadius: 999, background: 'rgba(255,255,255,0.13)', border: '1px solid rgba(255,255,255,0.26)', fontSize: 10.5, fontWeight: 800, letterSpacing: 1.6, textTransform: 'uppercase', color: '#fff' }}>
+                          <Crown size={11} /> {p.title}
+                        </div>
                       </div>
                     ))}
                   </div>
+
                   {committee.vps.length > 0 && committee.presidents.length > 0 && <div className="lead-link" />}
                   <div className="vp-row">
                     {committee.vps.map((vp) => (
                       <div key={vp.name + vp.title} className="vp-card">
                         <Avatar person={vp} size={68} ring />
                         <div className="vp-name">{vp.name}</div>
-                        <div className="vp-role">{vp.title || 'Vice President'}</div>
+                        <div className="vp-role"><Shield size={11} style={{ flexShrink: 0 }} />{vp.title || 'Vice President'}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* the facts of this leadership, so the card reads as a complete panel rather than a portrait alone */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginTop: 26, borderTop: '1px solid rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.045)', borderRadius: 16, overflow: 'hidden' }}>
+                    {[
+                      { icon: <CalendarDays size={12} />, label: 'Session', value: committee.label },
+                      { icon: <Crown size={12} />, label: 'Leaders', value: `${committee.presidents.length + committee.vps.length}` },
+                      { icon: <Users size={12} />, label: 'Committee', value: `${totalPeople} ${totalPeople === 1 ? 'member' : 'members'}` },
+                    ].map((cell, i) => (
+                      <div key={cell.label} style={{ padding: '13px 10px', borderLeft: i ? '1px solid rgba(255,255,255,0.10)' : 'none' }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 9.5, fontWeight: 700, letterSpacing: 1.6, textTransform: 'uppercase', color: 'rgba(255,255,255,0.58)' }}>
+                          {cell.icon}{cell.label}
+                        </div>
+                        <div style={{ marginTop: 5, fontSize: 13.5, fontWeight: 700, color: '#fff', fontFamily: 'var(--font-display)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cell.value}</div>
                       </div>
                     ))}
                   </div>
@@ -438,9 +469,10 @@ export default function Team() {
 
             {/* a brand-new committee: say so instead of leaving a bare page */}
             {totalPeople === 1 && (
-              <p style={{ textAlign: 'center', margin: '-14px auto 34px', maxWidth: 460, color: 'var(--fg-muted)', fontSize: 13.5, lineHeight: 1.6 }}>
-                This committee is just getting started — the rest of the team appears here as soon as they are added.
-              </p>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, margin: '-14px auto 34px', maxWidth: 520, padding: '9px 16px', borderRadius: 999, background: 'var(--bg-surface)', border: '1px solid var(--border)', color: 'var(--fg2)', fontSize: 12.5, lineHeight: 1.5, textAlign: 'center' }}>
+                <Users size={14} style={{ flexShrink: 0 }} />
+                <span>This committee is just getting started — the rest of the team appears here as soon as they are added.</span>
+              </div>
             )}
 
             {/* Core Executives */}
