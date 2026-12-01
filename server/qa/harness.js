@@ -15,6 +15,10 @@ Object.assign(process.env, {
 });
 // empty, not deleted: dotenv would put the real .env keys back, and the suite must never upload to the club's Cloudinary account
 process.env.CLOUDINARY_CLOUD_NAME = ''; process.env.CLOUDINARY_API_KEY = ''; process.env.CLOUDINARY_API_SECRET = '';
+// nor may it message the real club Telegram chat, Discord, or mail provider when someone runs the harness by hand.
+// The suite overrides the Telegram ones with its own stub gateway.
+if (!process.env.TELEGRAM_API_BASE) { process.env.TELEGRAM_BOT_TOKEN = ''; process.env.TELEGRAM_CHAT_ID = ''; process.env.TELEGRAM_ADMIN_CHAT_IDS = ''; }
+process.env.DISCORD_WEBHOOK_URL = '';
 
 // A stand-in for Cloudinary. The suite needs the cloud upload path as well as the disk one, but the club's
 // real account must never be touched, so this module answers instead of the SDK and remembers what it was sent.
