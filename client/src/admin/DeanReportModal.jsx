@@ -232,7 +232,7 @@ export default function DeanReportModal({ open, onClose }) {
               <div className="border-t border-slate-400 pt-1.5 font-bold text-slate-800">
                 Faculty Advisor
               </div>
-              <p className="text-[10px] text-slate-500">Dept. of CSE, BAUET</p>
+              <p className="text-[10px] text-slate-500">Dept. of ICE, BAUET</p>
             </div>
 
             <div>

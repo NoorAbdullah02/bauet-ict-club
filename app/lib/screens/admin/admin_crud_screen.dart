@@ -259,7 +259,7 @@ const Map<String, TableSpec> kTables = {
     icon: Icons.format_quote_rounded,
     fields: [
       FieldSpec('name', 'Name', FieldKind.text, true),
-      FieldSpec('role', 'Role (for example Alumni, CSE)'),
+      FieldSpec('role', 'Role (for example Alumni, ICE)'),
       FieldSpec('batch', 'Batch'),
       FieldSpec('quote', 'What they said', FieldKind.multiline, true),
       FieldSpec('rating', 'Stars', FieldKind.choice, false, ['5', '4', '3', '2', '1']),
