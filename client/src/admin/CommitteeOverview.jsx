@@ -56,8 +56,14 @@ export default function CommitteeOverview({ onLaunch, onTransfer, onOpen }) {
   const handleMakeCurrent = async (label) => {
     setBusy(label);
     try {
-      await setCurrentCommittee(label);
-      toast.success(`“${label}” is now set as the Current Committee.`);
+      const r = await setCurrentCommittee(label);
+      // the server keeps the running team on the public page until the chosen committee has somebody in it
+      const live = (r?.sessions || []).find((s) => s.is_current);
+      if (live && live.label !== label) {
+        toast(`“${label}” is chosen, but it has nobody yet — the Team page keeps showing “${live.label}” until someone is added.`, { icon: 'ℹ️', duration: 6000 });
+      } else {
+        toast.success(`“${label}” is now the Current Committee on the website.`);
+      }
     } catch (e) {
       toast.error(e.response?.data?.error || 'Could not set current committee');
     }
@@ -79,13 +85,18 @@ export default function CommitteeOverview({ onLaunch, onTransfer, onOpen }) {
     if (!editItem || !editItem.label?.trim()) return;
     setEditSaving(true);
     try {
-      await editCommittee(editItem.oldLabel, {
+      const r = await editCommittee(editItem.oldLabel, {
         label: editItem.label.trim(),
         start: editItem.start || null,
         end: editItem.end || null,
         is_current: editItem.is_current,
       });
-      toast.success(`“${editItem.label.trim()}” updated successfully!`);
+      const live = (r?.sessions || []).find((s) => s.is_current);
+      if (editItem.is_current && live && live.label !== editItem.label.trim()) {
+        toast(`Saved. “${editItem.label.trim()}” has nobody yet, so the Team page still shows “${live.label}”.`, { icon: 'ℹ️', duration: 6000 });
+      } else {
+        toast.success(`“${editItem.label.trim()}” updated successfully!`);
+      }
       setEditItem(null);
     } catch (e) {
       toast.error(e.response?.data?.error || 'Could not update committee');
@@ -225,7 +236,7 @@ export default function CommitteeOverview({ onLaunch, onTransfer, onOpen }) {
               <input type="checkbox" checked={!!editItem?.is_current} onChange={(e) => setEditItem((d) => ({ ...d, is_current: e.target.checked }))} className="size-4 rounded accent-[#1F4FD8] cursor-pointer" />
               <div>
                 <div className="text-sm font-semibold text-fg">Set as Current Committee</div>
-                <div className="text-xs text-muted">Displays this committee as the active current committee on the public website.</div>
+                <div className="text-xs text-muted">Displays this committee as the active one on the public website. A committee with nobody in it is remembered as the choice, but the Team page keeps showing the running team until someone is added.</div>
               </div>
             </label>
           </div>
