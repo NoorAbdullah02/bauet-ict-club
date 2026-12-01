@@ -6,8 +6,13 @@
     <meta name="description" content="BAUET ICT Club - Where Technology Meets Innovation. Bangladesh Army University of Engineering & Technology, Rajshahi." />
     <!-- painted before any JavaScript runs: the page is never a blank white screen while the app boots -->
     <style>
-      html, body { margin: 0; background: #F5F8FF; }
-      @media (prefers-color-scheme: dark) { html, body { background: #0B1224; } }
+      html, body { margin: 0; }
+      /* boot paint only on <html>: this style is unlayered and would otherwise beat the app's themed
+         body background, leaving a dark page behind a light theme (or the reverse) */
+      html { background: #F5F8FF; }
+      @media (prefers-color-scheme: dark) { html { background: #0B1224; } }
+      html[data-theme="light"] { background: #F5F8FF; }
+      html[data-theme="dark"] { background: #0B1224; }
       #root:empty::after {
         content: ''; position: fixed; inset: 0; margin: auto; width: 34px; height: 34px;
         border-radius: 50%; border: 3px solid rgba(31, 79, 216, 0.18); border-top-color: #1F4FD8;

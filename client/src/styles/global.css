@@ -129,7 +129,8 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
-  transition: background 0.4s var(--ease), color 0.4s var(--ease);
+  /* no transition on the page colour: a background driven by var() can keep painting the old theme until
+     something else forces a style flush, which made a theme switch look broken (dark page, light theme) */
 }
 
 /* ambient layer: drifting aurora (::before) + fading grid and vignette (::after).

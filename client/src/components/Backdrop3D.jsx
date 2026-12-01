@@ -39,7 +39,9 @@ export default function Backdrop3D({ variant = 'orbs', className }) {
   const lite = useLite();
 
   useEffect(() => {
-    if (skipScene()) return undefined;
+    // the scene is lit for the dark palette: on the light background its wireframes read as a grey stain
+    // behind the headline, so light mode keeps the soft CSS aurora instead
+    if (!dark || skipScene()) return undefined;
     // start only after the page has loaded and the browser is idle, so the first paint and the first scroll
     // never compete with three.js parsing (it used to start straight away on phones as well, which is the
     // download that made the first seconds feel laggy)
@@ -58,7 +60,7 @@ export default function Backdrop3D({ variant = 'orbs', className }) {
       clearTimeout(wait);
       if (id) ('cancelIdleCallback' in window ? cancelIdleCallback(id) : clearTimeout(id));
     };
-  }, []);
+  }, [dark]);
 
   useEffect(() => {
     const el = ref.current;
@@ -90,7 +92,7 @@ export default function Backdrop3D({ variant = 'orbs', className }) {
     return () => { clearTimeout(warm); cancelAnimationFrame(raf); };
   }, [live]);
 
-  if (!ready || lost || !hasWebGL() || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return <div ref={ref} className={className} />;
+  if (!dark || !ready || lost || !hasWebGL() || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return <div ref={ref} className={className} />;
 
   return (
     <div ref={ref} className={cn('pointer-events-none', className)} aria-hidden="true">

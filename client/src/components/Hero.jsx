@@ -109,7 +109,7 @@ export default function Hero() {
         </motion.div>
 
         <motion.div {...rise(0.11)}
-          className="glass-edge mx-auto mt-16 grid max-w-3xl grid-cols-2 divide-line rounded-3xl bg-surface/60 backdrop-blur-md sm:grid-cols-4 sm:divide-x">
+          className="glass-edge mx-auto mt-16 grid max-w-3xl grid-cols-2 divide-line rounded-3xl border border-line bg-surface/85 backdrop-blur-md sm:grid-cols-4 sm:divide-x">
           {stats.map((s) => <Stat key={s.label} {...s} />)}
         </motion.div>
       </motion.div>
