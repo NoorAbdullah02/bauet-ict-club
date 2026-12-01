@@ -25,11 +25,11 @@ const rise = (delay) => ({
 });
 
 function Stat({ value, label }) {
-  const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.4 });
+  const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.15 });
   return (
     <div ref={ref} className="px-5 py-4 text-center sm:px-8">
       <div className="font-mono text-3xl font-medium text-fg sm:text-4xl">
-        {inView ? <CountUp end={value} duration={2.4} suffix="+" /> : '0+'}
+        {inView ? <CountUp end={value} duration={1.4} suffix="+" /> : '0+'}
       </div>
       <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.22em] text-muted">{label}</div>
     </div>
@@ -71,42 +71,44 @@ export default function Hero() {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-bg to-transparent" />
 
       <motion.div style={{ y: contentY, opacity: contentOpacity }} className="container relative z-10 pb-24 pt-36 text-center">
-        <motion.div {...rise(0.05)} className="mx-auto mb-7 flex items-center justify-center gap-5">
+        <motion.div {...rise(0)} className="mx-auto mb-7 flex items-center justify-center gap-5">
           <Logo kind="crest" height={64} priority />
           <span className="h-10 w-px bg-line" />
           <Logo kind="club" height={68} priority />
         </motion.div>
 
-        <motion.div {...rise(0.1)}
+        <motion.div {...rise(0.03)}
           className="chip-live mx-auto mb-8 inline-flex items-center gap-2 rounded-full border border-line bg-surface/60 px-4 py-2 font-mono text-[11px] uppercase tracking-[0.18em] text-tech backdrop-blur">
           <GraduationCap size={14} />
           <span className="max-sm:hidden">{settings?.heroCampus || 'Bangladesh Army University of Engineering & Technology'}</span>
           <span className="sm:hidden">{settings?.heroShort || 'BAUET'}</span>
         </motion.div>
 
-        <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+        {/* the headline is painted at once (no fade): it is the biggest thing on screen, so waiting for an
+            animation to reveal it made the first second feel slow */}
+        <motion.h1 initial={{ y: 12 }} animate={{ y: 0 }}
+          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
           className="hero-title text-[clamp(3.4rem,11vw,9rem)] font-bold leading-[0.92] text-fg">
           <span className="hero-bauet grad-anim bg-clip-text text-transparent" style={{ backgroundImage: 'var(--grad-text)' }}>BAUET</span>
           <br />
           <span className="hero-ict italic">ICT Club</span>
         </motion.h1>
 
-        <motion.div {...rise(0.1)}
+        <motion.div {...rise(0.05)}
           className="mx-auto mt-8 min-h-[3.25rem] sm:min-h-[2.25rem] h-auto text-lg text-fg2 sm:text-xl">
           <TypeAnimation sequence={sequence} wrapper="span" speed={55} deletionSpeed={70} repeat={Infinity} cursor />
         </motion.div>
 
-        <motion.p {...rise(0.14)} className="mt-3 font-mono text-xs tracking-wider text-muted">
+        <motion.p {...rise(0.07)} className="mt-3 font-mono text-xs tracking-wider text-muted">
           {settings?.heroEstablished || 'Bangladesh · Est. 2019'}
         </motion.p>
 
-        <motion.div {...rise(0.18)} className="mt-10 flex flex-wrap justify-center gap-3">
+        <motion.div {...rise(0.09)} className="mt-10 flex flex-wrap justify-center gap-3">
           <Link className="btn-primary" to="/events">{t('Explore Events')} <ArrowUpRight size={16} /></Link>
           <Link className="btn-outline" to="/join">{t('Join the Club')}</Link>
         </motion.div>
 
-        <motion.div {...rise(0.22)}
+        <motion.div {...rise(0.11)}
           className="glass-edge mx-auto mt-16 grid max-w-3xl grid-cols-2 divide-line rounded-3xl bg-surface/60 backdrop-blur-md sm:grid-cols-4 sm:divide-x">
           {stats.map((s) => <Stat key={s.label} {...s} />)}
         </motion.div>

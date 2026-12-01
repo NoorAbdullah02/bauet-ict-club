@@ -21,6 +21,13 @@ const weakDevice = () => typeof navigator !== 'undefined' && (
   /(^|-)2g$|(^|-)3g$/.test(navigator.connection?.effectiveType || '')
 );
 
+/** The scene is around 900 kB of three.js: phones, data savers and weak machines keep the light CSS backdrop instead. */
+const skipScene = () => typeof window !== 'undefined' && (
+  window.innerWidth < 1024 || weakDevice() ||
+  (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 ||
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+);
+
 /** Lazy, WebGL-guarded 3D canvas that pauses rendering when scrolled out of view. */
 export default function Backdrop3D({ variant = 'orbs', className }) {
   const dark = useStore((s) => s.resolvedTheme) === 'dark';
@@ -32,12 +39,23 @@ export default function Backdrop3D({ variant = 'orbs', className }) {
   const lite = useLite();
 
   useEffect(() => {
-    if (weakDevice()) return undefined;
-    // start only after the page has loaded and the browser is idle, so the first paint and scroll never compete with three.js parsing
-    let id;
-    const go = () => { id = 'requestIdleCallback' in window ? requestIdleCallback(() => setReady(true), { timeout: 4500 }) : setTimeout(() => setReady(true), 2500); };
+    if (skipScene()) return undefined;
+    // start only after the page has loaded and the browser is idle, so the first paint and the first scroll
+    // never compete with three.js parsing (it used to start straight away on phones as well, which is the
+    // download that made the first seconds feel laggy)
+    let id, wait;
+    const arm = () => {
+      id = 'requestIdleCallback' in window
+        ? requestIdleCallback(() => setReady(true), { timeout: 3000 })
+        : setTimeout(() => setReady(true), 1500);
+    };
+    const go = () => { wait = setTimeout(arm, 700); };
     if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
-    return () => { window.removeEventListener('load', go); if (id) ('cancelIdleCallback' in window ? cancelIdleCallback(id) : clearTimeout(id)); };
+    return () => {
+      window.removeEventListener('load', go);
+      clearTimeout(wait);
+      if (id) ('cancelIdleCallback' in window ? cancelIdleCallback(id) : clearTimeout(id));
+    };
   }, []);
 
   useEffect(() => {

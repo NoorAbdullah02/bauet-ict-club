@@ -8,6 +8,11 @@ export default defineConfig({
     target: 'es2020',
     cssCodeSplit: true,
     chunkSizeWarningLimit: 700,
+    // the admin charts (~460 kB) and the 3D scene (~900 kB) are lazy on purpose: preloading them from the
+    // entry page made every visit download them before the first paint, which is what felt slow
+    modulePreload: {
+      resolveDependencies: (_file, deps) => deps.filter((d) => !/(^|\/)(charts|Scene3D)-/.test(d)),
+    },
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -17,7 +22,9 @@ export default defineConfig({
           // admin charts chunk, which then drags all of recharts onto the public home page
           if (/[\\/](clsx|tailwind-merge)[\\/]/.test(id)) return 'ui';
           if (/[\\/]lucide-react[\\/]/.test(id)) return 'icons';
-          if (/[\\/](recharts|d3-[a-z-]+|victory-vendor|recharts-scale|decimal\.js-light|internmap)[\\/]/.test(id)) return 'charts'; // admin only
+          // recharts is not forced into its own chunk: naming it here made the entry page depend on that
+          // chunk (a couple of shared helpers), so every visitor downloaded the whole admin chart bundle.
+          // Left alone it stays inside the lazy admin bundle, which is the only place that uses it.
           if (/[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/.test(id)) return 'react';
         },
       },
