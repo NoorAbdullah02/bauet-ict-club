@@ -26,6 +26,7 @@ function createCrudRouter(table, opts = {}) {
   const onCreate = opts.onCreate; // (row) => void, runs after a successful create (e.g. email subscribers)
   const onSave = opts.onSave; // (row) => void | Promise, runs after every create/update (e.g. keeping a photo in sync)
   const scheduled = !!opts.scheduled; // events and notices can be drafts or scheduled
+  const drafts = !!opts.draft; // rows with is_draft = TRUE are for admins only (until they are shared publicly)
   const guard = auth ? [auth] : [];
   const readGuard = opts.readAuth && auth ? [auth] : []; // private lists (e.g. subscriber emails) need a login to read
 
@@ -44,6 +45,7 @@ function createCrudRouter(table, opts = {}) {
       const fetchRows = async (admin) => {
         let extra = '';
         if (scheduled) { maybeTick(); if (!admin) extra = ` AND ${LIVE}`; }
+        else if (drafts && !admin) extra = ' AND NOT COALESCE(is_draft, FALSE)';
         const { rows } = await pool.query(`SELECT * FROM ${table} WHERE deleted_at IS NULL${extra} ORDER BY ${orderCol} ${orderDir}`);
         return rows;
       };
@@ -62,6 +64,7 @@ function createCrudRouter(table, opts = {}) {
       const { rows } = await pool.query(`SELECT * FROM ${table} WHERE id = $1 AND deleted_at IS NULL`, [req.params.id]);
       if (!rows.length) return res.status(404).json({ error: 'Not found' });
       if (scheduled && isHidden(rows[0]) && !(await isAdminRequest(req))) return res.status(404).json({ error: 'Not found' });
+      if (drafts && rows[0].is_draft && !(await isAdminRequest(req))) return res.status(404).json({ error: 'Not found' });
       res.json(rows[0]);
     } catch (e) {
       if (isBadInput(e)) return res.status(404).json({ error: 'Not found' });

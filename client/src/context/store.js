@@ -161,6 +161,14 @@ const useStore = create((set, get) => ({
     return res.data;
   },
 
+  /** Share ticked team members on the public Team page, or hide them from the website again. Nothing is deleted either way. */
+  shareMembers: async (ids, makePublic = true) => {
+    const res = await api.post('/members/share', { ids, public: makePublic });
+    const changed = new Map((res.data.members || []).map((m) => [m.id, m]));
+    set((s) => ({ members: s.members.map((m) => changed.get(m.id) || m) }));
+    return res.data;
+  },
+
   deleteItem: async (type, id) => {
     await api.delete(`/${type}/${id}`);
     set((s) => ({ [type]: s[type].filter((i) => i.id !== id) }));

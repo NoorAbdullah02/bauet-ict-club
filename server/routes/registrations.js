@@ -207,7 +207,11 @@ router.get('/zip', authMiddleware, async (req, res) => {
       { name: 'applications.docx', data: await exporters.toDocx(rows, { type, status }) },
       ...rows.filter((r) => r.photo_url).map((r) => ({ name: `photos/${r.type}-${safe(r.full_name, `applicant-${r.id}`)}-${safe(r.student_id, r.id)}`, image: r.photo_url })),
     ];
-    await sendZip(res, `applications-${type}-${new Date().toISOString().slice(0, 10)}`, entries, { format: req.query.format });
+    await sendZip(res, `applications-${type}-${new Date().toISOString().slice(0, 10)}`, entries, {
+      format: req.query.format,
+      title: 'Membership applications',
+      subtitle: `${rows.length} applicant${rows.length === 1 ? '' : 's'} · ${status === 'all' ? 'every status' : status} · ${type === 'all' ? 'all types' : type}`,
+    });
   } catch (e) { if (!res.headersSent) fail(res, e); else res.end(); }
 });
 
@@ -303,8 +307,8 @@ router.post('/:id/select', authMiddleware, async (req, res) => {
     const dup = await client.query('SELECT 1 FROM members WHERE name = $1 AND committee_session = $2 AND position = $3 AND deleted_at IS NULL', [r.full_name, session, position]);
     if (dup.rows.length) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Already selected for this session and post' }); }
     const member = await client.query(
-      `INSERT INTO members (name, position, department, batch, committee_session, image_url, display_order, registration_id, student_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      `INSERT INTO members (name, position, department, batch, committee_session, image_url, display_order, registration_id, student_id, is_draft)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,TRUE) RETURNING *`,
       [r.full_name, position, r.department, r.batch && /^\d+$/.test(r.batch) ? ordinal(Number(r.batch)) : (r.batch || null), session, r.photo_url, order, r.id, r.student_id || null]
     );
     const updated = await client.query("UPDATE registrations SET status = 'approved' WHERE id = $1 RETURNING *", [r.id]);
@@ -312,7 +316,8 @@ router.post('/:id/select', authMiddleware, async (req, res) => {
     const { cardCode } = require('./card');
     const cardPath = `/card/${member.rows[0].id}?c=${cardCode(String(member.rows[0].id))}`;
     mail.sendMail({ to: r.email, ...mail.templates.applicationSelected({ ...r, card_path: cardPath }, position, session) });
-    res.json({ registration: updated.rows[0], member: member.rows[0] });
+    // not on the public Team page yet: the admin presses "Share to public" after checking the new committee
+    res.json({ registration: updated.rows[0], member: member.rows[0], shared: false });
     // the team picture lives in this committee's own Cloudinary folder; until the copy is ready the application photo link works
     cloneImage(r.photo_url, 'committees', session).then(async (next) => {
       if (next && next !== r.photo_url) {

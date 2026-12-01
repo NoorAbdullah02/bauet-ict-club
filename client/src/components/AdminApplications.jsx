@@ -163,11 +163,11 @@ function Card({ r, selected, onToggle }) {
       return;
     }
     const label = r.type === 'committee' ? position : 'Department Ambassador';
-    if (!(await askConfirm({ title: `Select ${r.full_name}?`, message: `${r.type === 'committee' && r.post && r.post !== label ? `${r.full_name} applied for ${r.post}, and will be placed as ${label}` : `${r.full_name} will be published as ${label}`} on the Team page for ${targetSession}, and gets a congratulations email.`, confirmText: 'Yes, select' }))) return;
+    if (!(await askConfirm({ title: `Select ${r.full_name}?`, message: `${r.type === 'committee' && r.post && r.post !== label ? `${r.full_name} applied for ${r.post}, and will be placed as ${label}` : `${r.full_name} will be placed as ${label}`} on the ${targetSession} Team. They stay hidden from the website until you share the team, and they get a congratulations email.`, confirmText: 'Yes, select' }))) return;
     run(async () => {
       await selectRegistration(r.id, { session: targetSession, position });
       setPicking(false); setView(false);
-    }, `${r.full_name} selected as ${label}`);
+    }, `${r.full_name} added as ${label} — hidden until you share the team`);
   };
   const changePost = async (next) => {
     if (!next || next === r.post) return;
@@ -260,7 +260,7 @@ function Card({ r, selected, onToggle }) {
           <div className="flex gap-2 sm:col-span-2">
             <button disabled={busy || !(session || currentSessionName)?.trim()} onClick={confirmSelect}
               className="flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
-              {busy ? <Loader2 size={13} className="animate-spin" /> : <UserCheck size={13} />} Confirm & publish to Team
+              {busy ? <Loader2 size={13} className="animate-spin" /> : <UserCheck size={13} />} Confirm & add to Team
             </button>
             <button onClick={() => setPicking(false)} className="rounded-lg border border-line px-4 py-2 text-xs text-fg2">Cancel</button>
           </div>

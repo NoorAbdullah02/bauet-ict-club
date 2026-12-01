@@ -321,6 +321,8 @@ const fill = (fields, i) => Object.fromEntries(fields.filter((f) => f.type !== '
     // ZIP download (list + pictures) is a real zip file
     const zr = await fetch(`${B}/api/forms/${f.id}/zip`, { headers: { authorization: `Bearer ${T}` } }); const zb = new Uint8Array(await zr.arrayBuffer());
     ok(zr.status === 200 && zb[0] === 0x50 && zb[1] === 0x4B && zb.length > 100, 'ZIP download works', zr.status);
+    const ztxt = Buffer.from(zb).toString('latin1');
+    ok(ztxt.includes('index.html') && ztxt.includes('BAUET-ICT-Club-logo.png') && ztxt.includes('BAUET ICT Club'), 'the ZIP carries the club logo and a branded cover page');
     // spreadsheet formula injection
     const f2 = (await call('POST', '/api/forms', { title: 'QA inject' }, T)).j; const p2 = (await call('GET', `/api/forms/public/${f2.slug}`)).j;
     const a = fill(p2.reg_form.fields, 1); const nameId = p2.reg_form.fields.find((x) => x.type === 'short').id; a[nameId] = '=HYPERLINK("http://evil")';
@@ -801,11 +803,36 @@ const fill = (fields, i) => Object.fromEntries(fields.filter((f) => f.type !== '
       const regs = (await call('GET', '/api/registrations', undefined, T)).j || [];
       const reg = regs.find((r) => r.id === rid);
       ok(reg?.photo_url === pic, 'the new photo reaches the application row the card and certificate read', reg?.photo_url);
-      const members = (await call('GET', '/api/members')).j || [];
+      const members = (await call('GET', '/api/members', undefined, T)).j || [];
       ok(members.find((m) => m.name === 'Photo Porcupine')?.image_url === pic, 'and the Team page keeps the same photo');
       // a real member (not a stranger) reaches the mail step: asking for a card code must still answer 200
       const otp = await call('POST', '/api/card/otp/request', { email: 'photoporcupine@example.com' });
       ok(otp.s === 200 && otp.j?.success === true, 'a member can ask for a card code', otp.j);
+    }
+
+    // ---- a selected applicant joins the committee hidden: the admin shares the team on the public Team page when it is ready ----
+    {
+      const apply = await call('POST', '/api/registrations', { type: 'ambassador', full_name: 'Share Sharmin', student_id: 'SS2409', batch: '24', department: 'ICE', phone: '01712340009', email: 'sharesharmin@example.com', interests: ['Design'], experience: 'Beginner', post: 'Department Ambassador', photo_url: '/uploads/bbbbbbbbbbbbbbbbbbbbbbbb.webp' });
+      ok(apply.s === 201, 'an ambassador application can be sent', apply.j);
+      const rid = apply.j.registration.id;
+      const sel = await call('POST', `/api/registrations/${rid}/select`, { session: 'Winter 2026', position: 'Department Ambassador' }, T);
+      ok(sel.s === 200 && sel.j.member?.is_draft === true && sel.j.shared === false, 'a selected applicant joins the committee hidden, not on the website', sel.j);
+      const mid = sel.j.member.id;
+      const onSite = async () => ((await call('GET', '/api/members')).j || []).some((m) => m.id === mid);
+      ok(!(await onSite()), 'the public Team page does not show them yet');
+      ok(((await call('GET', '/api/members', undefined, T)).j || []).find((m) => m.id === mid)?.is_draft === true, 'the admin Team page does show them, marked as not public');
+      ok((await call('GET', `/api/members/${mid}`)).s === 404, 'the public cannot open their row by its id either');
+      ok((await call('POST', '/api/members/share', { ids: [mid] })).s === 401, 'sharing the team needs an admin login');
+      ok((await call('POST', '/api/members/share', { ids: [] }, T)).s === 400, 'sharing needs at least one person');
+      const shared = await call('POST', '/api/members/share', { ids: [mid] }, T);
+      ok(shared.s === 200 && shared.j.public === true && shared.j.shared === 1 && shared.j.members?.[0]?.is_draft === false, 'the admin shares them with everybody', shared.j);
+      ok(await onSite(), 'they are on the public Team page now');
+      // sharing is not a copy: later edits still reach the same row and show at once
+      ok((await call('PUT', `/api/members/${mid}`, { position: 'Department Ambassador- ICE', department: 'ICE' }, T)).s === 200, 'an admin can still edit them after sharing');
+      ok(((await call('GET', '/api/members')).j || []).find((m) => m.id === mid)?.position === 'Department Ambassador- ICE', 'the edit shows publicly straight away');
+      const hidden = await call('POST', '/api/members/share', { ids: [mid], public: false }, T);
+      ok(hidden.s === 200 && hidden.j.public === false && hidden.j.members?.[0]?.is_draft === true && !(await onSite()), 'one person can be hidden again, row and photo kept');
+      ok((await call('DELETE', `/api/members/${mid}`, undefined, T)).s === 200, 'and still cleaned up afterwards');
     }
 
     // ---- multer 2: the real photo upload (memory storage, 25 MB limit, disk when Cloudinary is not configured) ----

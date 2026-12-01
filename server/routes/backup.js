@@ -6,6 +6,6 @@ const { dump } = require('../utils/backupData');
 
 const router = express.Router();
 router.get('/', authMiddleware, requireSuper, async (_req, res) => {
-  await sendZip(res, `bauet-ict-backup-${new Date().toISOString().slice(0, 10)}`, (await dump()).map(({ name, data }) => ({ name, data })));
+  await sendZip(res, `bauet-ict-backup-${new Date().toISOString().slice(0, 10)}`, (await dump()).map(({ name, data }) => ({ name, data })), { cover: false }); // a data backup: no cover page inside
 });
 module.exports = router;

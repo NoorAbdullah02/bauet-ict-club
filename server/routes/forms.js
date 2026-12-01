@@ -267,7 +267,7 @@ router.get('/:id/zip', async (req, res) => {
       const url = answersOf(r)[q.id];
       if (url) entries.push({ name: `pictures/${String(i + 1).padStart(3, '0')}-${safe(forms.show(answersOf(r)[nameField?.id]) || `response-${r.id}`)}-${safe(q.label)}`, image: url });
     }));
-    await sendZip(res, `form-${safe(t.f.title)}`, entries, { format: req.query.format });
+    await sendZip(res, `form-${safe(t.f.title)}`, entries, { format: req.query.format, title: `${t.f.title} responses`, subtitle: `${t.rows.length} response${t.rows.length === 1 ? '' : 's'}, with every picture on full quality` });
   } catch (e) { if (!res.headersSent) fail(res, e); else res.end(); }
 });
 

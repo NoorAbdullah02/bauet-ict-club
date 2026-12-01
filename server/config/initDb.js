@@ -222,6 +222,8 @@ async function initDb() {
     `);
     // a committee row points back to the application it came from: points and certificates are matched by that identity, never by name
     await client.query('ALTER TABLE members ADD COLUMN IF NOT EXISTS registration_id INTEGER');
+    // people selected from applications join a committee hidden and reach the public Team page only when an admin shares them
+    await client.query('ALTER TABLE members ADD COLUMN IF NOT EXISTS is_draft BOOLEAN NOT NULL DEFAULT FALSE');
     // the card OTP lives in the database, so a server restart (or a second instance) does not lose a code that was just sent
     await client.query(`CREATE TABLE IF NOT EXISTS card_otps (
       email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, member_key TEXT NOT NULL,

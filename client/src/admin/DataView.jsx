@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { formalDate, formalTime } from '../lib/format';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Plus, Pencil, Trash2, Search, Loader2, Save, Rocket, ArrowRightLeft, Link2, Users, ClipboardList, ScanLine } from 'lucide-react';
+import { Plus, Pencil, Trash2, Search, Loader2, Save, Rocket, ArrowRightLeft, Link2, Users, ClipboardList, ScanLine, Share2, EyeOff } from 'lucide-react';
 import useStore from '../context/store';
 import { TYPES } from './config';
 import { canDelete } from './roles';
@@ -41,10 +41,41 @@ export default function DataView({ type }) {
   const fields = useMemo(() => cfg.fields.map((f) => (f.dynamic === 'sessions' ? { ...f, options: sessions.map((x) => x.label).sort((a, b) => sessionRank(b) - sessionRank(a)) } : f)), [cfg, sessions]);
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
+  const [sel, setSel] = useState(() => new Set()); // team members ticked for "share to public"
+  const [sharing, setSharing] = useState(false);
 
-  useEffect(() => { useStore.getState().fetchList(type).catch(() => {}); if (type === 'members') useStore.getState().fetchSessions().catch(() => {}); setQ(''); }, [type]);
+  useEffect(() => { useStore.getState().fetchList(type).catch(() => {}); if (type === 'members') useStore.getState().fetchSessions().catch(() => {}); setQ(''); setSel(new Set()); }, [type]);
 
   const rows = useMemo(() => items.filter((i) => !q || JSON.stringify(i).toLowerCase().includes(q.toLowerCase())), [items, q]);
+  const picked = useMemo(() => rows.filter((i) => sel.has(i.id)), [rows, sel]);
+  const allPicked = rows.length > 0 && picked.length === rows.length;
+  const toggle = (id) => setSel((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const hiddenCount = rows.filter((i) => i.is_draft).length;
+
+  /** Publish the ticked people on the public Team page, or take them off it again (their row, post and photo stay). */
+  const share = async (makePublic) => {
+    if (!picked.length) return;
+    setSharing(true);
+    try {
+      const r = await useStore.getState().shareMembers(picked.map((i) => i.id), makePublic);
+      toast.success(makePublic
+        ? `${r.shared} ${r.shared === 1 ? 'person is' : 'people are'} now on the public Team page`
+        : `${r.shared} ${r.shared === 1 ? 'person is' : 'people are'} hidden from the website again`);
+      setSel(new Set());
+    } catch (e) { toast.error(e.response?.data?.error || 'Could not update the Team page'); }
+    setSharing(false);
+  };
+  const stateLabel = (item) => (type === 'members' ? 'Not public' : postState(item) === 'draft' ? 'Draft' : `Goes live ${whenLabel(item.publish_at)}`);
+
+  /** The little arrow on one person: publish them, or hide them again. */
+  const toggleShare = async (item) => {
+    setSharing(true);
+    try {
+      const r = await useStore.getState().shareMembers([item.id], !!item.is_draft);
+      toast.success(r.public ? `${item.name} is now on the public Team page` : `${item.name} is hidden from the website`);
+    } catch (e) { toast.error(e.response?.data?.error || 'Could not update the Team page'); }
+    setSharing(false);
+  };
 
   const today = new Date().toISOString().slice(0, 10);
   const openAdd = () => {
@@ -90,6 +121,7 @@ export default function DataView({ type }) {
   /** edit, delete and the shortcuts of each row: the same buttons in the table and in the phone list */
   const actions = (item) => (
     <div className="flex flex-wrap justify-end gap-1.5">
+      {type === 'members' && <button onClick={() => toggleShare(item)} disabled={sharing} aria-label={item.is_draft ? 'Share on the public Team page' : 'Hide from the public Team page'} title={item.is_draft ? 'Share on the public Team page' : 'Hide from the public Team page'} className="grid size-8 place-items-center rounded-lg text-fg2 hover:bg-tech/15 hover:text-tech disabled:opacity-40">{item.is_draft ? <Share2 size={14} /> : <EyeOff size={14} />}</button>}
       {type === 'events' && <button onClick={async () => toast[(await copyText(await shortLink(`/events/${item.id}`))) ? 'success' : 'error']('Short registration link copied')} aria-label="Copy registration link" title="Copy registration link" className="grid size-8 place-items-center rounded-lg text-fg2 hover:bg-tech/15 hover:text-tech"><Link2 size={14} /></button>}
       {type === 'events' && <button onClick={() => navigate(`/admin/events/${item.id}/checkin`)} aria-label="Check-in desk" title="Check-in desk: scan tickets, certificates" className="grid size-8 place-items-center rounded-lg text-fg2 hover:bg-tech/15 hover:text-tech"><ScanLine size={14} /></button>}
       {type === 'events' && !item.reg_url && <button onClick={() => navigate(`/admin/events/${item.id}/form`)} aria-label="Edit registration form" title="Build the registration form" className="grid size-8 place-items-center rounded-lg text-fg2 hover:bg-tech/15 hover:text-tech"><ClipboardList size={14} /></button>}
@@ -121,6 +153,25 @@ export default function DataView({ type }) {
       {/* terms, launching, moving and exports all live behind /api/committees, which editors may not use */}
       {canDelete(user) && type === 'members' && <CommitteeOverview onLaunch={() => setLaunching(true)} onTransfer={(label) => { setTransferFrom(label); setTransferring(true); }} onOpen={(label) => setQ(label)} />}
 
+      {type === 'members' && rows.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-fg2">
+            <input type="checkbox" checked={allPicked} onChange={() => setSel(allPicked ? new Set() : new Set(rows.map((i) => i.id)))} className="size-4 cursor-pointer accent-[#1F4FD8]" />
+            {picked.length ? <b className="text-fg">{picked.length} selected</b> : `Select all (${rows.length})`}
+          </label>
+          {hiddenCount > 0 && <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-600">{hiddenCount} not public yet</span>}
+          {picked.length > 0 ? (
+            <>
+              <span className="hidden h-5 w-px bg-line sm:block" />
+              <button disabled={sharing} onClick={() => share(true)} className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"><Share2 size={13} /> Share to public</button>
+              <button disabled={sharing} onClick={() => share(false)} className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-fg2 hover:border-tech hover:text-tech disabled:opacity-40"><EyeOff size={13} /> Hide from public</button>
+              {sharing && <Loader2 size={15} className="animate-spin text-muted" />}
+              <button onClick={() => setSel(new Set())} className="ml-auto text-xs text-muted hover:text-fg">Clear</button>
+            </>
+          ) : <span className="ml-auto text-xs text-muted">Tick people, then share them on the public Team page. You can edit anyone after sharing.</span>}
+        </div>
+      )}
+
       <Panel className="overflow-hidden">
         {rows.length === 0 ? <p className="p-12 text-center text-sm text-muted">Nothing here yet.</p> : (
           <>
@@ -128,7 +179,8 @@ export default function DataView({ type }) {
             {rows.map((item) => (
               <li key={item.id} className="p-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  {postState(item) !== 'live' && <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${postState(item) === 'draft' ? 'bg-amber-500/15 text-amber-600' : 'bg-sky-500/15 text-sky-600'}`}>{postState(item) === 'draft' ? 'Draft' : `Goes live ${whenLabel(item.publish_at)}`}</span>}
+                  {type === 'members' && <input type="checkbox" checked={sel.has(item.id)} onChange={() => toggle(item.id)} aria-label={`Select ${item.name}`} className="size-4 cursor-pointer accent-[#1F4FD8]" />}
+                  {postState(item) !== 'live' && <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${postState(item) === 'draft' ? 'bg-amber-500/15 text-amber-600' : 'bg-sky-500/15 text-sky-600'}`}>{stateLabel(item)}</span>}
                   <span className="font-medium text-fg">{String(item[cfg.cols[0]] ?? '')}</span>
                 </div>
                 {summary(item) && <div className="mt-1 text-xs text-fg2">{summary(item)}</div>}
@@ -147,7 +199,8 @@ export default function DataView({ type }) {
                   <tr key={item.id} className="border-b border-line/60 transition last:border-0 hover:bg-accent/5">
                     {cfg.cols.map((c, ci) => (
                       <td key={c} className={`max-w-xs truncate px-5 py-3.5 ${ci === 0 && type === 'events' ? 'min-w-64 ' : ''}${ci === 0 ? 'font-medium text-fg' : 'text-fg2'}`}>
-                        {ci === 0 && postState(item) !== 'live' && <span className={`mr-2 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${postState(item) === 'draft' ? 'bg-amber-500/15 text-amber-600' : 'bg-sky-500/15 text-sky-600'}`}>{postState(item) === 'draft' ? 'Draft' : `Goes live ${whenLabel(item.publish_at)}`}</span>}
+                        {ci === 0 && type === 'members' && <input type="checkbox" checked={sel.has(item.id)} onChange={() => toggle(item.id)} aria-label={`Select ${item.name}`} className="mr-2 size-4 cursor-pointer align-middle accent-[#1F4FD8]" />}
+                        {ci === 0 && postState(item) !== 'live' && <span className={`mr-2 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${postState(item) === 'draft' ? 'bg-amber-500/15 text-amber-600' : 'bg-sky-500/15 text-sky-600'}`}>{stateLabel(item)}</span>}
                         {ci === 0 && type === 'events' && (
                           <span className="mb-1 block whitespace-normal">{String(item[c] ?? '')}</span>
                         )}

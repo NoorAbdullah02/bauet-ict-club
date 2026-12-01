@@ -404,7 +404,7 @@ router.get('/:session/zip', authMiddleware, async (req, res) => {
     if (!rows.length) return res.status(404).json({ error: 'No people in this committee' });
     const csv = toCsv(COMMITTEE_COLS.map((c) => c[0]), rows.map((r) => COMMITTEE_COLS.map(([, k]) => r[k])));
     const entries = [{ name: 'committee.csv', data: csv }, { name: 'committee.xlsx', data: await tableToXlsx(`${session} committee`, `${rows.length} people`, COMMITTEE_COLS, rows) }, ...rows.filter((r) => r.image_url && !r.image_url.startsWith('data:')).map((r, i) => ({ name: `photos/${String(i + 1).padStart(2, '0')}-${safe(r.position)}-${safe(r.name, `person-${r.id}`)}`, image: r.image_url }))];
-    await sendZip(res, `committee-${safe(session)}`, entries, { format: req.query.format });
+    await sendZip(res, `committee-${safe(session)}`, entries, { format: req.query.format, title: `${session} committee`, subtitle: `${rows.length} people, with their pictures in full quality` });
   } catch (e) { console.error('Committee zip failed:', e.message); if (!res.headersSent) res.status(500).json({ error: 'Could not build the download' }); else res.end(); }
 });
 

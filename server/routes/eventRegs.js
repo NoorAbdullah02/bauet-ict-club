@@ -313,7 +313,7 @@ router.get('/zip', async (req, res) => {
       const url = answersOf(r)[f.id];
       if (url) entries.push({ name: `pictures/${String(i + 1).padStart(3, '0')}-${safe(forms.show(answersOf(r)[nameField?.id]) || `person-${r.id}`)}-${safe(f.label)}`, image: url });
     }));
-    await sendZip(res, `event-${ev.id}-${safe(ev.title)}`, entries, { format: req.query.format });
+    await sendZip(res, `event-${ev.id}-${safe(ev.title)}`, entries, { format: req.query.format, title: `${ev.title} registrations`, subtitle: `${rows.length} sign-up${rows.length === 1 ? '' : 's'}, with every picture on full quality` });
   } catch (e) { if (!res.headersSent) fail(res, e); else res.end(); }
 });
 

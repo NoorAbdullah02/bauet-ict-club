@@ -182,7 +182,9 @@ app.use('/api/events', createCrudRouter('events', { scheduled: true, orderBy: 'd
   onCreate: (r) => notifySubscribers('event', { title: r.title, when: [formalDate(r.date), formalTime(r.time), r.location].filter(Boolean).join(' · '), summary: r.description, path: '/events' }) }));
 app.use('/api/notices', createCrudRouter('notices', { scheduled: true, orderBy: 'pinned DESC, created_at', orderDir: 'DESC', columns: COLS.notices, imageCols: ['image_url'], auth: authMiddleware,
   onCreate: (r) => { if (!r.expiry_date || String(r.expiry_date).slice(0, 10) >= new Date().toISOString().slice(0, 10)) notifySubscribers('notice', { title: r.title, summary: r.content, path: '/notices' }); } }));
+app.use('/api/members', require('./routes/memberShare')); // POST /api/members/share: the "Share to public" button of the Team page
 app.use('/api/members', createCrudRouter('members', {
+  draft: true, // a person added from an application stays off the public Team page until they are shared
   orderBy: 'display_order', orderDir: 'ASC', columns: COLS.members, imageCols: ['image_url'], auth: authMiddleware,
   // a changed photo must show on the member's card and certificate too, not only on the Team page
   onSave: require('./utils/people').syncPersonPicture,
@@ -243,7 +245,7 @@ app.get('/api/bootstrap', async (req, res) => {
       const [events, notices, members, gallery, achievements, settingsRows, ...featureRows] = await Promise.all([
         list(`SELECT * FROM events WHERE deleted_at IS NULL${live} ORDER BY date DESC`),
         list(`SELECT * FROM notices WHERE deleted_at IS NULL${live} ORDER BY pinned DESC, created_at DESC`),
-        list('SELECT * FROM members WHERE deleted_at IS NULL ORDER BY display_order ASC'),
+        list(`SELECT * FROM members WHERE deleted_at IS NULL${admin ? '' : ' AND NOT COALESCE(is_draft, FALSE)'} ORDER BY display_order ASC`),
         list('SELECT * FROM gallery WHERE deleted_at IS NULL ORDER BY created_at DESC'),
         list('SELECT * FROM achievements WHERE deleted_at IS NULL ORDER BY date DESC'),
         list("SELECT value FROM settings WHERE key = 'site'"),

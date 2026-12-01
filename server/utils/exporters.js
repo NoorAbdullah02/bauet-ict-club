@@ -8,6 +8,8 @@ const { tableToXlsx } = require('./xlsx');
 const TYPE_LABEL = { committee: 'Committee', general: 'General member', ambassador: 'Department ambassador' };
 const STATUS_COLOR = { pending: '#B7791F', approved: '#0E7C5A', rejected: '#C53030' };
 const FONTS = path.join(__dirname, '..', 'assets', 'fonts');
+const LOGO = path.join(__dirname, '..', '..', 'client', 'public', 'logos', 'ict-club.png');
+const hasLogo = fs.existsSync(LOGO);
 const BN = /[ঀ-৿]/;
 
 const dateText = (v) => (v ? new Date(v).toISOString().replace('T', ' ').slice(0, 16) + ' UTC' : '');
@@ -97,8 +99,10 @@ async function toPdf(rows, filter) {
   // cover band
   doc.rect(0, 0, doc.page.width, 92).fill('#0A1A4A');
   doc.rect(0, 92, doc.page.width, 4).fill('#17A2D8');
-  doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(21).text(title, 40, 28, { width: W });
-  doc.fillColor('#BFD3FF').font('Helvetica').fontSize(9.5).text(sub, 40, 58, { width: W }).text(totals, 40, 72, { width: W });
+  if (hasLogo) { try { doc.save().roundedRect(doc.page.width - 92, 20, 52, 52, 12).clip(); doc.image(LOGO, doc.page.width - 92, 20, { fit: [52, 52], align: 'center', valign: 'center' }); doc.restore(); } catch { /* the logo is optional */ } }
+  const headW = W - (hasLogo ? 62 : 0);
+  doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(21).text(title, 40, 28, { width: headW });
+  doc.fillColor('#BFD3FF').font('Helvetica').fontSize(9.5).text(sub, 40, 58, { width: headW }).text(totals, 40, 72, { width: headW });
   doc.y = 116;
 
   if (!rows.length) {
@@ -187,6 +191,7 @@ async function toDocx(rows, filter) {
   const { title, sub, totals } = heading(rows, filter);
   const items = await withPhotos(rows);
   const children = [
+    ...(hasLogo ? [new Paragraph({ children: [new ImageRun({ data: fs.readFileSync(LOGO), type: 'png', transformation: { width: 64, height: 64 } })], spacing: { after: 140 } })] : []),
     new Paragraph({ children: [run(title, { size: 40, bold: true, color: '0A1A4A' })], spacing: { after: 60 } }),
     new Paragraph({ children: [run(sub, { size: 20, color: '5B6B8C' })] }),
     new Paragraph({ children: [run(totals, { size: 20, bold: true, color: '1F4FD8' })], spacing: { after: 240 } }),
