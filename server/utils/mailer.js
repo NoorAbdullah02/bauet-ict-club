@@ -267,16 +267,19 @@ const templates = {
     html: layout({ title: 'You are subscribed', body: '<p>Thanks for subscribing. You will hear about workshops, hackathons, contests and notices.</p>', button: { href: `${siteUrl()}/events`, label: 'See upcoming events' }, footerNote: `Not you? <a href="${esc(unsubscribeUrl(email))}" style="color:#1F4FD8">Unsubscribe</a>` }),
     text: `You are subscribed to BAUET ICT Club news. Unsubscribe: ${unsubscribeUrl(email)}`,
   }),
-  announcement: (email, kind, item) => ({
-    subject: `New ${kind}: ${item.title}`,
-    html: layout({
-      title: item.title,
-      body: `<p style="color:#5B6B8C;font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin:0 0 8px">New ${esc(kind)}</p>${item.when ? `<p><b>${esc(item.when)}</b></p>` : ''}${item.summary ? `<p>${esc(item.summary).replace(/\n/g, '<br>')}</p>` : ''}`,
-      button: { href: `${siteUrl()}${item.path || '/'}`, label: 'Open on the website' },
-      footerNote: `You get this because you subscribed on our website. <a href="${esc(unsubscribeUrl(email))}" style="color:#1F4FD8">Unsubscribe</a>`,
-    }),
-    text: `New ${kind}: ${item.title}\n${item.when || ''}\n${item.summary || ''}\n${siteUrl()}${item.path || '/'}\n\nUnsubscribe: ${unsubscribeUrl(email)}`,
-  }),
+  announcement: (email, kind, item) => {
+    const label = `${item.updated ? 'Updated' : 'New'} ${kind}`; // an edited notice says so, instead of pretending to be new
+    return {
+      subject: `${label}: ${item.title}`,
+      html: layout({
+        title: item.title,
+        body: `<p style="color:#5B6B8C;font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin:0 0 8px">${esc(label)}</p>${item.when ? `<p><b>${esc(item.when)}</b></p>` : ''}${item.summary ? `<p>${esc(item.summary).replace(/\n/g, '<br>')}</p>` : ''}`,
+        button: { href: `${siteUrl()}${item.path || '/'}`, label: 'Open on the website' },
+        footerNote: `You get this because you subscribed on our website. <a href="${esc(unsubscribeUrl(email))}" style="color:#1F4FD8">Unsubscribe</a>`,
+      }),
+      text: `${label}: ${item.title}\n${item.when || ''}\n${item.summary || ''}\n${siteUrl()}${item.path || '/'}\n\nUnsubscribe: ${unsubscribeUrl(email)}`,
+    };
+  },
   newsletter: (email, subject, message) => ({
     subject,
     html: layout({ title: subject, body: esc(message).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join(''), footerNote: `You get this because you subscribed on our website. <a href="${esc(unsubscribeUrl(email))}" style="color:#1F4FD8">Unsubscribe</a>` }),

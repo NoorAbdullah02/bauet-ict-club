@@ -61,19 +61,22 @@ async function allSessions() {
   const site = await siteSettings();
   const launched = site.sessions || [];
   const stored = site.terms || {};
-  const currentSession = site.current_session || null;
-  const list = [...new Set([...Object.keys(counts), ...launched])];
-  const autoCurrent = currentOf(list.map((label) => ({ label, members: counts[label] || 0 })));
-  const effectiveCurrent = currentSession || (autoCurrent ? autoCurrent.label : null);
+  const list = [...new Set([...Object.keys(counts), ...launched])]
+    .map((label) => ({ label, members: counts[label] || 0, term: terms.termFor(label, stored[label]) }))
+    .sort((a, b) => terms.rank(b.label) - terms.rank(a.label)); // newest first
 
-  return list
-    .map((label) => ({
-      label,
-      members: counts[label] || 0,
-      term: terms.termFor(label, stored[label]),
-      is_current: effectiveCurrent ? label.toLowerCase() === effectiveCurrent.toLowerCase() : false,
-    }))
-    .sort((a, b) => terms.rank(b.label) - terms.rank(a.label));
+  // The committee running now. A name saved in settings wins only while that committee really has people;
+  // otherwise the newest committee that has people is the running one. A launched-but-still-empty or
+  // long-forgotten name must never hide the team that is actually serving (that used to leave the public
+  // page on an empty committee while the real one was tagged "Previous").
+  const chosen = site.current_session
+    ? list.find((s) => s.label.toLowerCase() === String(site.current_session).toLowerCase())
+    : null;
+  const withPeople = list.filter((s) => s.members > 0);
+  const current = (chosen && (withPeople.length === 0 || chosen.members > 0)) ? chosen : null;
+  const effective = current || withPeople[0] || chosen || list.find((s) => s.term.started !== false) || list[0] || null;
+
+  return list.map((s) => ({ ...s, is_current: !!effective && s.label.toLowerCase() === effective.label.toLowerCase() }));
 }
 
 /** The committee that is running now: the one chosen in settings, else newest with people. */
@@ -183,11 +186,14 @@ router.post('/launch', authMiddleware, async (req, res) => {
     // the dates the admin chose, else the semester's own six months (Summer 1 Apr – 30 Sep, Winter 1 Oct – 31 Mar),
     // even when the committee is launched late: the name and the dates always agree
     const term = termFrom(session, req.body);
+    // A confirmed handover (or the very first committee) makes the new one the running committee, so the
+    // public page follows it by itself; adding an older committee as history leaves the current one alone.
+    const becomesCurrent = newer || !current;
     await saveSite((cur) => {
       const all = { ...(cur.terms || {}) };
       if (copyFrom && !all[copyFrom]) all[copyFrom] = terms.termFor(copyFrom);
       all[session] = { start: term.start, end: term.end, months: term.months };
-      return { ...cur, sessions: [...new Set([...(cur.sessions || []), session])], terms: all };
+      return { ...cur, sessions: [...new Set([...(cur.sessions || []), session])], terms: all, ...(becomesCurrent ? { current_session: session } : {}) };
     });
     res.status(201).json({ session, copied, term });
     rehome(toRehome, session);
@@ -278,21 +284,20 @@ router.post('/:session/term', authMiddleware, async (req, res) => {
   }
 });
 
-router.post('/set-current', authMiddleware, async (req, res) => {
-  const session = clean(req.body?.session, 50);
+/** Choosing the running committee: only a committee that exists can be chosen, so a typo never sticks. */
+async function chooseCurrent(res, name) {
+  const session = clean(name, 50);
   if (!session) return res.status(400).json({ error: 'Choose a committee' });
-  await saveSite((cur) => ({ ...cur, current_session: session }));
   const list = await allSessions();
-  res.json({ current_session: session, sessions: list });
-});
+  const found = list.find((s) => s.label.toLowerCase() === session.toLowerCase());
+  if (!found) return res.status(404).json({ error: 'That committee does not exist any more' });
+  await saveSite((cur) => ({ ...cur, current_session: found.label }));
+  res.json({ current_session: found.label, sessions: await allSessions() });
+}
 
-router.post('/:session/set-current', authMiddleware, async (req, res) => {
-  const session = clean(decodeURIComponent(req.params.session), 50);
-  if (!session) return res.status(400).json({ error: 'Choose a committee' });
-  await saveSite((cur) => ({ ...cur, current_session: session }));
-  const list = await allSessions();
-  res.json({ current_session: session, sessions: list });
-});
+router.post('/set-current', authMiddleware, (req, res) => chooseCurrent(res, req.body?.session));
+
+router.post('/:session/set-current', authMiddleware, (req, res) => chooseCurrent(res, decodeURIComponent(req.params.session)));
 
 async function handleCommitteeEdit(req, res) {
   const oldSession = clean(decodeURIComponent(req.params.session), 50);

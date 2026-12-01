@@ -761,6 +761,50 @@ const fill = (fields, i) => Object.fromEntries(fields.filter((f) => f.type !== '
       ok((await call('POST', `/api/event-registrations/${evDraft.j.id}`, { answers: { name: 'Zed' } })).s === 404, 'nobody can sign up for a draft event');
     }
 
+    // editing a published notice is news too: subscribers hear it once, with the corrected text
+    {
+      const waitForMail = async (pred, ms = 20000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const m = mails.find(pred); if (m) return m; await new Promise((r) => setTimeout(r, 200)); } return null; };
+      ok((await call('POST', '/api/subscribers', { email: 'notice-reader@qa-club.dev' })).s === 201, 'a reader can subscribe to the newsletter');
+      const fresh = await call('POST', '/api/notices', { title: 'Quokka Notice Original', content: 'The room is 101.' }, T);
+      ok(fresh.s === 201, 'a notice can be posted', fresh.j);
+      const first = await waitForMail((m) => m.to === 'notice-reader@qa-club.dev' && m.subject === 'New notice: Quokka Notice Original');
+      ok(!!first, 'a new notice is emailed to subscribers');
+      const edit = await call('PUT', `/api/notices/${fresh.j.id}`, { content: 'The room is now 204.' }, T);
+      ok(edit.s === 200 && !!edit.j.notified_snapshot, 'the text last announced is remembered on the notice');
+      const upd = await waitForMail((m) => m.to === 'notice-reader@qa-club.dev' && m.subject === 'Updated notice: Quokka Notice Original');
+      ok(!!upd && /now 204/.test(upd.text), 'editing a published notice sends the correction to subscribers', upd?.subject);
+      const countUpdated = () => mails.filter((m) => m.to === 'notice-reader@qa-club.dev' && m.subject.startsWith('Updated notice:')).length;
+      const before = countUpdated();
+      ok((await call('PUT', `/api/notices/${fresh.j.id}`, { pinned: true }, T)).s === 200, 'a pin can be changed on the same notice');
+      await new Promise((r) => setTimeout(r, 1500));
+      ok(countUpdated() === before, 'a save that changes no words sends nothing');
+      await call('DELETE', `/api/notices/${fresh.j.id}`, undefined, T);
+
+      // a draft waits quietly, and the first announcement of it says "New", not "Updated"
+      const draftNotice = await call('POST', '/api/notices', { title: 'Quokka Draft Published Later', content: 'Draft text', is_draft: true }, T);
+      ok(draftNotice.s === 201, 'a notice can be saved as a draft');
+      await new Promise((r) => setTimeout(r, 1200));
+      ok(!mails.some((m) => m.subject === 'New notice: Quokka Draft Published Later'), 'a draft is not announced yet');
+      ok((await call('PUT', `/api/notices/${draftNotice.j.id}`, { is_draft: false }, T)).s === 200, 'the draft can be published');
+      ok(!!(await waitForMail((m) => m.subject === 'New notice: Quokka Draft Published Later')), 'publishing a draft announces it');
+      await new Promise((r) => setTimeout(r, 1200));
+      ok(mails.filter((m) => m.subject === 'New notice: Quokka Draft Published Later').length === 1, 'and announces it only once');
+      await call('DELETE', `/api/notices/${draftNotice.j.id}`, undefined, T);
+
+      // the same gap existed for events: a moved room or a new time must reach people who already signed up to come
+      const moved = await call('POST', '/api/events', { title: 'Quokka Room Change', date: '2099-03-03', time: '10:00', location: 'Hall 1' }, T);
+      ok(moved.s === 201, 'an event can be posted');
+      ok(!!(await waitForMail((m) => m.subject === 'New event: Quokka Room Change')), 'a new event is emailed to subscribers');
+      ok((await call('PUT', `/api/events/${moved.j.id}`, { location: 'Hall 2' }, T)).s === 200, 'the room of an event can be changed');
+      const movedMail = await waitForMail((m) => m.subject === 'Updated event: Quokka Room Change');
+      ok(!!movedMail && /Hall 2/.test(movedMail.text), 'moving an event tells subscribers the new room', movedMail?.subject);
+      const beforeEvents = mails.filter((m) => m.subject === 'Updated event: Quokka Room Change').length;
+      await call('PUT', `/api/events/${moved.j.id}`, { featured: true }, T);
+      await new Promise((r) => setTimeout(r, 1500));
+      ok(mails.filter((m) => m.subject === 'Updated event: Quokka Room Change').length === beforeEvents, 'featuring an event does not email anyone');
+      await call('DELETE', `/api/events/${moved.j.id}`, undefined, T);
+    }
+
     // resource library
     {
       ok((await call('POST', '/api/resources', { title: 'No login' })).s === 401, 'resources need an admin login to add');
@@ -1053,6 +1097,33 @@ const fill = (fields, i) => Object.fromEntries(fields.filter((f) => f.type !== '
       }
       ok((await call('POST', '/api/committees/set-current', { session: 'Winter 2026' })).s === 401, 'only admin can set current committee');
       ok((await call('POST', '/api/committees/launch', { session: 'Session 2098', scope: 'none' })).s === 401, 'only an admin can launch a committee');
+
+      // the public page must show the team that is actually serving: an empty or stale "current" name cannot hide it
+      {
+        const listOf = async () => (await call('GET', '/api/committees')).j || [];
+        const people = (await listOf()).find((s) => s.members > 0);
+        ok(!!people, 'the seeded committee has people', people?.label);
+        await call('POST', '/api/committees/set-current', { session: people.label }, T);
+        const now = await listOf();
+        ok(now.filter((s) => s.is_current).length === 1 && now.find((s) => s.is_current)?.label === people.label,
+          'exactly one committee is current, and it is the one with people', now.map((s) => [s.label, s.members, s.is_current]));
+        const empty = now.find((s) => s.members === 0);
+        ok((await call('POST', '/api/committees/set-current', { session: empty.label }, T)).s === 200, 'an empty committee can be saved as the chosen one');
+        ok((await listOf()).find((s) => s.is_current)?.label === people.label, 'but an empty committee never hides the real team on the public page');
+        ok((await call('POST', '/api/committees/set-current', { session: 'Ghost Committee 2099' }, T)).s === 404, 'a committee that does not exist cannot be made current');
+
+        const launched = await call('POST', '/api/committees/launch', { session: 'Winter 2099', scope: 'none', force: true }, T);
+        ok(launched.s === 201, 'a newer committee can be launched', launched.j);
+        ok((await listOf()).find((s) => s.is_current)?.label === people.label, 'a brand-new empty committee does not replace the running team yet');
+        const addPerson = await call('POST', '/api/members', { name: 'Zara Newterm', position: 'Executive Member', department: 'ICE', committee_session: 'Winter 2099', display_order: 70 }, T);
+        ok(addPerson.s === 201, 'a person can be added to the new committee', addPerson.j);
+        const followed = (await listOf()).find((s) => s.is_current);
+        ok(followed?.label === 'Winter 2099', 'as soon as the new committee has people the public page follows it', followed);
+        await call('DELETE', `/api/members/${addPerson.j.id}`, undefined, T);
+        await call('DELETE', '/api/committees/Winter%2099', undefined, T);
+        await call('POST', '/api/committees/set-current', { session: people.label }, T);
+        ok((await listOf()).find((s) => s.is_current)?.label === people.label, 'the running committee comes back after the empty one is removed');
+      }
     }
 
     // ---- ready-made form templates ----

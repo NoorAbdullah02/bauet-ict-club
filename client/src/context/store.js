@@ -99,6 +99,7 @@ const useStore = create((set, get) => ({
         };
         set({ ...next, loading: false });
         writeBootCache({ ...next, settings: next.settings || get().settings });
+        if (fresh) get().fetchSessions().catch(() => {}); // a handover in another tab moves the running committee
         return;
       }
       const [events, notices, members, gallery, achievements, settings, projects, faqs, sponsors, advisors, testimonials] = await Promise.all([

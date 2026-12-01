@@ -203,6 +203,8 @@ async function initDb() {
       await client.query(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS is_draft BOOLEAN NOT NULL DEFAULT FALSE`);
       await client.query(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS pending_notify BOOLEAN NOT NULL DEFAULT FALSE`);
     }
+    // the hash of the text last announced to subscribers: an edit only notifies when it changed
+    for (const t of ['events', 'notices']) await client.query(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS notified_snapshot TEXT`);
     // notices and achievements can carry a picture too
     for (const t of ['notices', 'achievements']) await client.query(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS image_url TEXT`);
     for (const t of ['events', 'notices', 'members', 'achievements', 'registrations', 'gallery', 'posts', 'messages', ...features.map((f) => f.table)]) {

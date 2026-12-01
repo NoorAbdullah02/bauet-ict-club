@@ -170,15 +170,19 @@ async function test() {
 
 const EN = { event: 'New event', notice: 'New notice', project: 'New project', job: 'New opening', contest: 'New contest' };
 const BN = { event: 'নতুন ইভেন্ট', notice: 'নতুন নোটিশ', project: 'নতুন প্রজেক্ট', job: 'নতুন সুযোগ', contest: 'নতুন প্রতিযোগিতা' };
+const EN_UPDATED = { event: 'Event updated', notice: 'Notice updated', project: 'Project updated', job: 'Opening updated', contest: 'Contest updated' };
+const BN_UPDATED = { event: 'ইভেন্ট আপডেট', notice: 'নোটিশ আপডেট', project: 'প্রজেক্ট আপডেট', job: 'সুযোগ আপডেট', contest: 'প্রতিযোগিতা আপডেট' };
 const TOPIC_OF = { event: 'events', notice: 'notices', project: 'projects', job: 'jobs', contest: 'contests' };
 
 /** Called when the club adds an event, notice, project, job or contest. An urgent notice reaches everyone, even those who switched notices off. */
 const announce = (kind, item) => {
   const urgent = kind === 'notice' && String(item.priority || '').toLowerCase() === 'urgent';
   const body = item.when || item.summary || 'Tap to read more.';
+  const label = item.updated ? (EN_UPDATED[kind] || EN[kind]) : EN[kind]; // an edited notice is not a new one
+  const bnLabel = item.updated ? (BN_UPDATED[kind] || BN[kind]) : BN[kind];
   return broadcast({
-    title: `${urgent ? 'URGENT: ' : ''}${EN[kind] || 'News from BAUET ICT Club'}: ${item.title || ''}`.trim(), body,
-    bn: { title: `${urgent ? 'জরুরি: ' : ''}${BN[kind] || 'ক্লাবের খবর'}: ${item.title || ''}`.trim(), body },
+    title: `${urgent ? 'URGENT: ' : ''}${label || 'News from BAUET ICT Club'}: ${item.title || ''}`.trim(), body,
+    bn: { title: `${urgent ? 'জরুরি: ' : ''}${bnLabel || 'ক্লাবের খবর'}: ${item.title || ''}`.trim(), body },
     path: item.path || '/', topic: TOPIC_OF[kind] || null, urgent,
   });
 };

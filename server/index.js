@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const cors = require('cors');
 const helmet = require('helmet');
 const compression = require('compression');
@@ -17,7 +18,7 @@ const { notifySubscribers } = require('./utils/notify');
 const { formalDate, formalTime } = require('./utils/format');
 const { sanitizeForm } = require('./utils/forms');
 const { authMiddleware, isAdminRequest } = require('./middleware/auth');
-const { LIVE, maybeTick, setNotifier } = require('./utils/schedule');
+const { LIVE, maybeTick, setNotifier, isHidden } = require('./utils/schedule');
 const publicCache = require('./utils/publicCache');
 
 const app = express();
@@ -171,6 +172,28 @@ const COLS = {
   achievements: ['title', 'date', 'description', 'icon', 'image_url'],
   posts: ['title', 'content', 'image_url', 'author'],
 };
+// An item is announced when it goes live, and again only when the words people read really changed.
+// notified_snapshot holds a hash of the last announced text, so saving a pin, a picture or the same words
+// twice sends nothing, while a real change reaches subscribers and phones once.
+const copyHash = (parts) => crypto.createHash('sha1').update(parts.map((v) => String(v ?? '').trim()).join('\n')).digest('hex');
+const eventCopy = (r) => copyHash([r.title, r.date, r.time, r.location, r.description]);
+const noticeCopy = (r) => copyHash([r.title, r.content, r.priority || 'normal']);
+/** True when this edit changed nothing a subscriber would read. */
+const sameCopy = (copyOf, row, old) => copyOf(row) === String(old.notified_snapshot || '');
+async function markAnnounced(table, row, copy) {
+  await pool.query(`UPDATE ${table} SET notified_snapshot = $1, pending_notify = FALSE WHERE id = $2`, [copy, row.id]).catch(() => {});
+}
+const eventWhen = (r) => [formalDate(r.date), formalTime(r.time), r.location].filter(Boolean).join(' · ');
+async function announceEvent(row, { updated = false } = {}) {
+  await markAnnounced('events', row, eventCopy(row));
+  return notifySubscribers('event', { title: row.title, when: eventWhen(row), summary: row.description, path: '/events', updated });
+}
+async function announceNotice(row, { updated = false } = {}) {
+  if (row.expiry_date && String(row.expiry_date).slice(0, 10) < new Date().toISOString().slice(0, 10)) return 0; // an old notice is not news
+  await markAnnounced('notices', row, noticeCopy(row));
+  return notifySubscribers('notice', { title: row.title, summary: row.content, path: '/notices', updated });
+}
+
 app.use('/api/events', createCrudRouter('events', { scheduled: true, orderBy: 'date', orderDir: 'DESC', columns: COLS.events, imageCols: ['image_url'], auth: authMiddleware,
   validate: async (d) => {
     if (typeof d.reg_url === 'string') { // a link to another form (Google Forms ...): only real web links, never javascript: or similar
@@ -179,9 +202,19 @@ app.use('/api/events', createCrudRouter('events', { scheduled: true, orderBy: 'd
       d.reg_url = u || null;
     }
     if (d.reg_form === undefined) return null; const r = sanitizeForm(d.reg_form); if (r.error) return r.error; d.reg_form = r.form ? JSON.stringify(r.form) : null; return null; },
-  onCreate: (r) => notifySubscribers('event', { title: r.title, when: [formalDate(r.date), formalTime(r.time), r.location].filter(Boolean).join(' · '), summary: r.description, path: '/events' }) }));
+  onCreate: (r) => announceEvent(r),
+  // a changed time, room or wording is news too: subscribers and phones hear it once, as "Updated event"
+  onUpdate: (row, old) => {
+    if (isHidden(row) || sameCopy(eventCopy, row, old)) return;
+    return announceEvent(row, { updated: !isHidden(old) }); // a draft going live is new; a later change is an update
+  } }));
 app.use('/api/notices', createCrudRouter('notices', { scheduled: true, orderBy: 'pinned DESC, created_at', orderDir: 'DESC', columns: COLS.notices, imageCols: ['image_url'], auth: authMiddleware,
-  onCreate: (r) => { if (!r.expiry_date || String(r.expiry_date).slice(0, 10) >= new Date().toISOString().slice(0, 10)) notifySubscribers('notice', { title: r.title, summary: r.content, path: '/notices' }); } }));
+  onCreate: (r) => announceNotice(r),
+  // editing a published notice is news too: subscribers and phones get the corrected text, once
+  onUpdate: (row, old) => {
+    if (isHidden(row) || sameCopy(noticeCopy, row, old)) return; // drafts/future posts wait for publishDue; a pin or picture is not news
+    return announceNotice(row, { updated: !isHidden(old) }); // a draft going live is new; a later change is an update
+  } }));
 app.use('/api/members', require('./routes/memberShare')); // POST /api/members/share: the "Share to public" button of the Team page
 app.use('/api/members', createCrudRouter('members', {
   draft: true, // a person added from an application stays off the public Team page until they are shared
@@ -231,9 +264,9 @@ features.forEach((f) => {
   if (f.public) PUBLIC_LISTS.push(`/${f.table}`);
 });
 // the announcement e-mail of a draft or scheduled post is sent when it goes live
-setNotifier('events', (r) => notifySubscribers('event', { title: r.title, when: [formalDate(r.date), formalTime(r.time), r.location].filter(Boolean).join(' · '), summary: r.description, path: '/events' }));
+setNotifier('events', (r) => announceEvent(r));
 setNotifier('jobs', (r) => require('./utils/push').announce('job', require('./features/jobs').push.item(r)).catch(() => {}));
-setNotifier('notices', (r) => { if (!r.expiry_date || String(r.expiry_date).slice(0, 10) >= new Date().toISOString().slice(0, 10)) notifySubscribers('notice', { title: r.title, summary: r.content, path: '/notices' }); });
+setNotifier('notices', (r) => announceNotice(r));
 // One round trip for the whole public site (the website used to make nine separate requests on every first visit).
 PUBLIC_LISTS.push('/bootstrap');
 app.get('/api/bootstrap', async (req, res) => {

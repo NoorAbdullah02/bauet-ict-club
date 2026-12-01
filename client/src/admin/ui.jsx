@@ -75,6 +75,7 @@ function PublishField({ field, value, all, onChange }) {
         </label>
       )}
       {mode === 'draft' && <span className="mt-2 block text-xs text-muted">Only admins can see a draft. Choose "Publish now" when it is ready.</span>}
+      <span className="mt-2 block text-xs text-muted">It is announced when it goes live, and again (as updated) only if you later change the title, wording, time or room — so a small fix does reach people who already saw it.</span>
     </div>
   );
 }

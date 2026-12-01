@@ -219,19 +219,25 @@ function useSessions(dbMembers, currentSessionLabel) {
         social_fb: m.social_fb, social_gh: m.social_gh, social_li: m.social_li,
       });
     });
-    Object.values(out).forEach((c) => c.vps.sort((a, b) => vpRank(a.title) - vpRank(b.title)));
-    const keys = Object.keys(out).sort((a, b) => {
-      if (currentSessionLabel) {
-        if (out[a].label.toLowerCase() === currentSessionLabel.toLowerCase()) return -1;
-        if (out[b].label.toLowerCase() === currentSessionLabel.toLowerCase()) return 1;
-      }
-      return sessionRank(out[b].label) - sessionRank(out[a].label);
+    const isCurrent = (c) => !!currentSessionLabel && c.label.toLowerCase() === currentSessionLabel.toLowerCase();
+    Object.values(out).forEach((c) => {
+      c.total = c.presidents.length + c.vps.length + c.members.length;
+      c.vps.sort((a, b) => vpRank(a.title) - vpRank(b.title));
     });
+    const keys = Object.keys(out)
+      // a launched committee that has nobody yet gets no public page of its own; the running one still shows
+      // (with its "just getting started" note) so a new team never looks like an empty mistake
+      .filter((k) => out[k].total > 0 || isCurrent(out[k]))
+      .sort((a, b) => {
+        if (currentSessionLabel) {
+          if (isCurrent(out[a])) return -1;
+          if (isCurrent(out[b])) return 1;
+        }
+        return sessionRank(out[b].label) - sessionRank(out[a].label);
+      });
     return Object.fromEntries(keys.map((k, i) => {
-      const isCur = currentSessionLabel
-        ? out[k].label.toLowerCase() === currentSessionLabel.toLowerCase()
-        : i === 0;
-      return [k, { ...out[k], tag: isCur ? 'Current' : 'Previous' }];
+      const cur = currentSessionLabel ? isCurrent(out[k]) : i === 0;
+      return [k, { ...out[k], tag: cur ? 'Current' : 'Previous' }];
     }));
   }, [dbMembers, currentSessionLabel]);
 }
@@ -244,11 +250,8 @@ export default function Team() {
   const fetchSessions = useStore((s) => s.fetchSessions);
   const fetchMembers = useStore((s) => s.fetchList);
 
-  useEffect(() => {
-    if (!storeSessions || storeSessions.length === 0) {
-      fetchSessions().catch(() => {});
-    }
-  }, [storeSessions, fetchSessions]);
+  // which committee is running can change with a handover: ask every visit, never trust a list loaded earlier
+  useEffect(() => { fetchSessions().catch(() => {}); }, [fetchSessions]);
 
   // an admin may have changed a photo or a post since the page was first opened: revalidate on every visit
   useEffect(() => { fetchMembers('members').catch(() => {}); }, [fetchMembers]);
