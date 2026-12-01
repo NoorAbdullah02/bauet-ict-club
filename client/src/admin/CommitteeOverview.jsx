@@ -57,10 +57,10 @@ export default function CommitteeOverview({ onLaunch, onTransfer, onOpen }) {
     setBusy(label);
     try {
       const r = await setCurrentCommittee(label);
-      // the server keeps the running team on the public page until the chosen committee has somebody in it
+      // the site follows the choice at once; an empty committee is named on the Team page as not announced yet
       const live = (r?.sessions || []).find((s) => s.is_current);
-      if (live && live.label !== label) {
-        toast(`“${label}” is chosen, but it has nobody yet — the Team page keeps showing “${live.label}” until someone is added.`, { icon: 'ℹ️', duration: 6000 });
+      if (live && live.label === label && !live.members) {
+        toast(`“${label}” is now the Current Committee. Nobody is in it yet — the Team page says its team is not announced yet.`, { icon: 'ℹ️', duration: 6000 });
       } else {
         toast.success(`“${label}” is now the Current Committee on the website.`);
       }
@@ -134,6 +134,11 @@ export default function CommitteeOverview({ onLaunch, onTransfer, onOpen }) {
                 )}
               </div>
               <p className="mt-1.5 text-xs text-fg2">Runs <b className="text-fg">{day(t.start)}</b> → <b className="text-fg">{day(t.end)}</b> · {t.months} month term</p>
+              {!current.members && (
+                <p className="mt-2 max-w-xl rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+                  Nobody is in {current.label} yet, so the Team page says its team is not announced. Add people below (or from Applications) and they appear at once.
+                </p>
+              )}
             </div>
             <div className="flex flex-wrap gap-2">
               <button onClick={onLaunch} className="btn-primary !px-4 !py-2.5 text-xs"><Rocket size={14} /> {t.expired ? 'Launch the next committee' : 'Launch new committee'}</button>
@@ -236,7 +241,7 @@ export default function CommitteeOverview({ onLaunch, onTransfer, onOpen }) {
               <input type="checkbox" checked={!!editItem?.is_current} onChange={(e) => setEditItem((d) => ({ ...d, is_current: e.target.checked }))} className="size-4 rounded accent-[#1F4FD8] cursor-pointer" />
               <div>
                 <div className="text-sm font-semibold text-fg">Set as Current Committee</div>
-                <div className="text-xs text-muted">Displays this committee as the active one on the public website. A committee with nobody in it is remembered as the choice, but the Team page keeps showing the running team until someone is added.</div>
+                <div className="text-xs text-muted">Displays this committee as the active one on the public website. An empty committee is shown too — the Team page then says that its team is not announced yet.</div>
               </div>
             </label>
           </div>

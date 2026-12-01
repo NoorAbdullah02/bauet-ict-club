@@ -220,6 +220,11 @@ function useSessions(dbMembers, currentSessionLabel) {
       });
     });
     const isCurrent = (c) => !!currentSessionLabel && c.label.toLowerCase() === currentSessionLabel.toLowerCase();
+    // the committee chosen as current may not have anybody yet: keep it on the page so it can say so (and so
+    // the session buttons still list the past committees instead of the page falling back to "announced soon")
+    if (currentSessionLabel && !Object.values(out).some((c) => c.label.toLowerCase() === currentSessionLabel.toLowerCase())) {
+      out[slug(currentSessionLabel)] = { label: currentSessionLabel, presidents: [], vps: [], members: [] };
+    }
     Object.values(out).forEach((c) => {
       c.total = c.presidents.length + c.vps.length + c.members.length;
       c.vps.sort((a, b) => vpRank(a.title) - vpRank(b.title));
@@ -424,6 +429,13 @@ export default function Team() {
               </div>
             )}
 
+            {/* the chosen committee has nobody yet: say that plainly, under its own name */}
+            {totalPeople === 0 && (
+              <p style={{ textAlign: 'center', margin: '6px auto 34px', maxWidth: 520, color: 'var(--fg-muted)', fontSize: 13.5, lineHeight: 1.6 }}>
+                The <b style={{ color: 'var(--fg)' }}>{committee.label}</b> committee has not been announced yet — the team appears here as soon as the first people are added.
+              </p>
+            )}
+
             {/* a brand-new committee: say so instead of leaving a bare page */}
             {totalPeople === 1 && (
               <p style={{ textAlign: 'center', margin: '-14px auto 34px', maxWidth: 460, color: 'var(--fg-muted)', fontSize: 13.5, lineHeight: 1.6 }}>
@@ -473,7 +485,8 @@ export default function Team() {
               </div>
             )}
 
-            {totalPeople === 0 && (
+            {/* the department filter hides everybody (the empty committee itself is explained above) */}
+            {totalPeople === 0 && committee.total > 0 && (
               <div style={{ textAlign: 'center', padding: '50px 20px', color: 'var(--fg-muted)' }}>
                 <Users size={36} strokeWidth={1} style={{ marginBottom: 10, opacity: 0.3 }} />
                 <p style={{ fontSize: 14 }}>No members found for this filter.</p>

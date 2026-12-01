@@ -1158,7 +1158,7 @@ const fill = (fields, i) => Object.fromEntries(fields.filter((f) => f.type !== '
       ok((await call('POST', '/api/committees/set-current', { session: 'Winter 2026' })).s === 401, 'only admin can set current committee');
       ok((await call('POST', '/api/committees/launch', { session: 'Session 2098', scope: 'none' })).s === 401, 'only an admin can launch a committee');
 
-      // the public page must show the team that is actually serving: an empty or stale "current" name cannot hide it
+      // the public page must show exactly the committee the admin chose: an empty one is named as not announced yet
       {
         const listOf = async () => (await call('GET', '/api/committees')).j || [];
         const people = (await listOf()).find((s) => s.members > 0);
@@ -1166,21 +1166,24 @@ const fill = (fields, i) => Object.fromEntries(fields.filter((f) => f.type !== '
         await call('POST', '/api/committees/set-current', { session: people.label }, T);
         const now = await listOf();
         ok(now.filter((s) => s.is_current).length === 1 && now.find((s) => s.is_current)?.label === people.label,
-          'exactly one committee is current, and it is the one with people', now.map((s) => [s.label, s.members, s.is_current]));
+          'exactly one committee is current, and it is the one the admin chose', now.map((s) => [s.label, s.members, s.is_current]));
         const empty = now.find((s) => s.members === 0);
-        ok((await call('POST', '/api/committees/set-current', { session: empty.label }, T)).s === 200, 'an empty committee can be saved as the chosen one');
-        ok((await listOf()).find((s) => s.is_current)?.label === people.label, 'but an empty committee never hides the real team on the public page');
+        ok((await call('POST', '/api/committees/set-current', { session: empty.label }, T)).s === 200, 'an empty committee can be chosen as the running one');
+        const emptyNow = (await listOf()).find((s) => s.is_current);
+        ok(emptyNow?.label === empty.label && emptyNow.members === 0, 'the site follows the choice even before anybody is added (the Team page then says it is not announced yet)', emptyNow);
         ok((await call('POST', '/api/committees/set-current', { session: 'Ghost Committee 2099' }, T)).s === 404, 'a committee that does not exist cannot be made current');
 
         const launched = await call('POST', '/api/committees/launch', { session: 'Winter 2099', scope: 'none', force: true }, T);
         ok(launched.s === 201, 'a newer committee can be launched', launched.j);
-        ok((await listOf()).find((s) => s.is_current)?.label === people.label, 'a brand-new empty committee does not replace the running team yet');
+        ok((await listOf()).find((s) => s.is_current)?.label === 'Winter 2099', 'a confirmed handover makes the new committee current straight away');
         const addPerson = await call('POST', '/api/members', { name: 'Zara Newterm', position: 'Executive Member', department: 'ICE', committee_session: 'Winter 2099', display_order: 70 }, T);
         ok(addPerson.s === 201, 'a person can be added to the new committee', addPerson.j);
         const followed = (await listOf()).find((s) => s.is_current);
-        ok(followed?.label === 'Winter 2099', 'as soon as the new committee has people the public page follows it', followed);
+        ok(followed?.label === 'Winter 2099' && followed.members > 0, 'their people appear under the committee that is current', followed);
         await call('DELETE', `/api/members/${addPerson.j.id}`, undefined, T);
-        await call('DELETE', '/api/committees/Winter%2099', undefined, T);
+        await call('DELETE', '/api/committees/Winter%202099', undefined, T);
+        const fellBack = (await listOf()).find((s) => s.is_current);
+        ok(fellBack?.label === people.label, 'a deleted committee never leaves the site without a current team', fellBack);
         await call('POST', '/api/committees/set-current', { session: people.label }, T);
         ok((await listOf()).find((s) => s.is_current)?.label === people.label, 'the running committee comes back after the empty one is removed');
       }

@@ -34,6 +34,8 @@ async function rehome(items, session) {
 
 const router = express.Router();
 const clean = (v, n) => String(v ?? '').trim().slice(0, n);
+// Express has already decoded the URL, so a second decode must never throw on a name that contains a percent sign
+const param = (v) => { try { return decodeURIComponent(v); } catch { return String(v ?? ''); } };
 
 async function siteSettings() {
   return (await pool.query("SELECT value FROM settings WHERE key = 'site'")).rows[0]?.value || {};
@@ -65,16 +67,16 @@ async function allSessions() {
     .map((label) => ({ label, members: counts[label] || 0, term: terms.termFor(label, stored[label]) }))
     .sort((a, b) => terms.rank(b.label) - terms.rank(a.label)); // newest first
 
-  // The committee running now. A name saved in settings wins only while that committee really has people;
-  // otherwise the newest committee that has people is the running one. A launched-but-still-empty or
-  // long-forgotten name must never hide the team that is actually serving (that used to leave the public
-  // page on an empty committee while the real one was tagged "Previous").
+  // The committee running now is exactly the one chosen in Settings, even while it is still empty: "Set as
+  // Current" has to do what it says, and the Team page then states that this team is not announced yet
+  // instead of quietly showing a different committee (which made the button look broken). Only a saved
+  // name that no longer exists falls back to the newest committee that has people, so a deleted or renamed
+  // committee can never leave the site pointing at nothing.
   const chosen = site.current_session
     ? list.find((s) => s.label.toLowerCase() === String(site.current_session).toLowerCase())
     : null;
   const withPeople = list.filter((s) => s.members > 0);
-  const current = (chosen && (withPeople.length === 0 || chosen.members > 0)) ? chosen : null;
-  const effective = current || withPeople[0] || chosen || list.find((s) => s.term.started !== false) || list[0] || null;
+  const effective = chosen || withPeople[0] || list.find((s) => s.term.started !== false) || list[0] || null;
 
   return list.map((s) => ({ ...s, is_current: !!effective && s.label.toLowerCase() === effective.label.toLowerCase() }));
 }
@@ -257,7 +259,7 @@ router.delete('/demo', authMiddleware, async (_req, res) => {
  * { end } moves only the last day, and { months: 6 } extends the end by six more months.
  */
 router.post('/:session/term', authMiddleware, async (req, res) => {
-  const session = clean(decodeURIComponent(req.params.session), 50);
+  const session = clean(param(req.params.session), 50);
   if (!session) return res.status(400).json({ error: 'Choose a committee' });
   try {
     const stored = ((await siteSettings()).terms || {})[session] || {};
@@ -297,10 +299,10 @@ async function chooseCurrent(res, name) {
 
 router.post('/set-current', authMiddleware, (req, res) => chooseCurrent(res, req.body?.session));
 
-router.post('/:session/set-current', authMiddleware, (req, res) => chooseCurrent(res, decodeURIComponent(req.params.session)));
+router.post('/:session/set-current', authMiddleware, (req, res) => chooseCurrent(res, param(req.params.session)));
 
 async function handleCommitteeEdit(req, res) {
-  const oldSession = clean(decodeURIComponent(req.params.session), 50);
+  const oldSession = clean(param(req.params.session), 50);
   if (!oldSession) return res.status(400).json({ error: 'Choose a committee' });
 
   const newSession = clean(req.body?.session || req.body?.label, 50) || oldSession;
@@ -385,7 +387,7 @@ const COMMITTEE_COLS = [
 /** Admin: one committee as a list. ?format=csv|xlsx */
 router.get('/:session/export', authMiddleware, async (req, res) => {
   try {
-    const session = clean(decodeURIComponent(req.params.session), 50);
+    const session = clean(param(req.params.session), 50);
     const { rows } = await pool.query('SELECT * FROM members WHERE committee_session = $1 AND deleted_at IS NULL ORDER BY display_order', [session]);
     if (!rows.length) return res.status(404).json({ error: 'No people in this committee' });
     const xlsx = String(req.query.format).toLowerCase() === 'xlsx';
@@ -404,7 +406,7 @@ router.get('/:session/export', authMiddleware, async (req, res) => {
 /** Admin: one committee as a ZIP: the list (CSV, Excel) and every person's picture in full quality. ?format=original|jpg|png */
 router.get('/:session/zip', authMiddleware, async (req, res) => {
   try {
-    const session = clean(decodeURIComponent(req.params.session), 50);
+    const session = clean(param(req.params.session), 50);
     const { rows } = await pool.query('SELECT * FROM members WHERE committee_session = $1 AND deleted_at IS NULL ORDER BY display_order', [session]);
     if (!rows.length) return res.status(404).json({ error: 'No people in this committee' });
     const csv = toCsv(COMMITTEE_COLS.map((c) => c[0]), rows.map((r) => COMMITTEE_COLS.map(([, k]) => r[k])));
@@ -418,7 +420,7 @@ router.get('/:session/zip', authMiddleware, async (req, res) => {
  * Each committee keeps its own pictures in its own folder, so permanently deleting this one never affects another committee.
  */
 router.delete('/:session', authMiddleware, async (req, res) => {
-  const session = clean(decodeURIComponent(req.params.session), 50);
+  const session = clean(param(req.params.session), 50);
   if (!session) return res.status(400).json({ error: 'Choose a committee' });
   try {
     const r = await pool.query('UPDATE members SET deleted_at = NOW() WHERE committee_session = $1 AND deleted_at IS NULL', [session]);
