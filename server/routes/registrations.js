@@ -259,10 +259,17 @@ router.patch('/:id/post', authMiddleware, async (req, res) => {
   }
 });
 
+// The admin list also says which applications became a team member and whether that member is on the public
+// Team page yet, so the Applications page can offer its own "Share to public" button.
 router.get('/', authMiddleware, async (_req, res) => {
   try {
     const { rows } = await pool.query('SELECT * FROM registrations WHERE deleted_at IS NULL ORDER BY created_at DESC');
-    res.json(rows);
+    const { rows: links } = await pool.query('SELECT id, registration_id, is_draft FROM members WHERE registration_id IS NOT NULL AND deleted_at IS NULL ORDER BY id');
+    const byRegistration = new Map(links.map((m) => [m.registration_id, m]));
+    res.json(rows.map((r) => {
+      const m = byRegistration.get(r.id);
+      return { ...r, member_id: m ? m.id : null, member_public: m ? !m.is_draft : null };
+    }));
   } catch (e) {
     fail(res, e);
   }

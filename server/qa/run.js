@@ -818,6 +818,8 @@ const fill = (fields, i) => Object.fromEntries(fields.filter((f) => f.type !== '
       const sel = await call('POST', `/api/registrations/${rid}/select`, { session: 'Winter 2026', position: 'Department Ambassador' }, T);
       ok(sel.s === 200 && sel.j.member?.is_draft === true && sel.j.shared === false, 'a selected applicant joins the committee hidden, not on the website', sel.j);
       const mid = sel.j.member.id;
+      const listed = async () => ((await call('GET', '/api/registrations', undefined, T)).j || []).find((x) => x.id === rid);
+      ok((await listed())?.member_id === mid && (await listed())?.member_public === false, 'the applications list says a selected applicant is not public yet');
       const onSite = async () => ((await call('GET', '/api/members')).j || []).some((m) => m.id === mid);
       ok(!(await onSite()), 'the public Team page does not show them yet');
       ok(((await call('GET', '/api/members', undefined, T)).j || []).find((m) => m.id === mid)?.is_draft === true, 'the admin Team page does show them, marked as not public');
@@ -827,11 +829,13 @@ const fill = (fields, i) => Object.fromEntries(fields.filter((f) => f.type !== '
       const shared = await call('POST', '/api/members/share', { ids: [mid] }, T);
       ok(shared.s === 200 && shared.j.public === true && shared.j.shared === 1 && shared.j.members?.[0]?.is_draft === false, 'the admin shares them with everybody', shared.j);
       ok(await onSite(), 'they are on the public Team page now');
+      ok((await listed())?.member_public === true, 'the applications list knows they are public now');
       // sharing is not a copy: later edits still reach the same row and show at once
       ok((await call('PUT', `/api/members/${mid}`, { position: 'Department Ambassador- ICE', department: 'ICE' }, T)).s === 200, 'an admin can still edit them after sharing');
       ok(((await call('GET', '/api/members')).j || []).find((m) => m.id === mid)?.position === 'Department Ambassador- ICE', 'the edit shows publicly straight away');
       const hidden = await call('POST', '/api/members/share', { ids: [mid], public: false }, T);
       ok(hidden.s === 200 && hidden.j.public === false && hidden.j.members?.[0]?.is_draft === true && !(await onSite()), 'one person can be hidden again, row and photo kept');
+      ok((await listed())?.member_public === false, 'hiding them again turns the applications list badge back on');
       ok((await call('DELETE', `/api/members/${mid}`, undefined, T)).s === 200, 'and still cleaned up afterwards');
     }
 

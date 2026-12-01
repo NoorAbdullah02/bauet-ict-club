@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Crown, Users, Megaphone, Check, X, Trash2, Download, Loader2, UserCheck, Search, FileSpreadsheet, FileText, FileType2, Mail, Phone, Hash, GraduationCap, Building2, User, CalendarDays, Sparkles, Briefcase, ExternalLink, Eye } from 'lucide-react';
+import { Crown, Users, Megaphone, Check, X, Trash2, Download, Loader2, UserCheck, Search, FileSpreadsheet, FileText, FileType2, Mail, Phone, Hash, GraduationCap, Building2, User, CalendarDays, Sparkles, Briefcase, ExternalLink, Eye, Share2, EyeOff } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import useStore, { api } from '../context/store';
 import { askConfirm, toastTrashed } from '../admin/ui';
@@ -125,7 +125,7 @@ function ApplicantModal({ r, onClose, onApprove, onReject, onTrash, onPick, busy
   );
 }
 
-function Card({ r, selected, onToggle }) {
+function Card({ r, selected, onToggle, onShare, sharing }) {
   const { setRegistrationStatus, setRegistrationPost, deleteRegistration, selectRegistration } = useStore(useShallow((s) => ({ setRegistrationStatus: s.setRegistrationStatus, setRegistrationPost: s.setRegistrationPost, deleteRegistration: s.deleteRegistration, selectRegistration: s.selectRegistration })));
   const user = useStore((s) => s.user);
   const sessions = useStore((st) => st.sessions);
@@ -206,6 +206,7 @@ function Card({ r, selected, onToggle }) {
           <div className="flex flex-wrap items-center gap-2">
             <h4 className="font-display text-lg text-fg"><button type="button" onClick={() => setView(true)} className="text-left hover:text-tech">{r.full_name}</button></h4>
             <span className={cn('rounded-full px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider', STATUS_STYLE[r.status])}>{r.status}</span>
+            {r.member_id && r.member_public === false && <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-amber-600">Not public</span>}
           </div>
           <p className="mt-0.5 text-xs text-muted">{r.department} · {r.batch}th batch · ID {r.student_id}</p>
           <p className="mt-0.5 break-all text-xs text-fg2">{r.email} · {r.phone}</p>
@@ -279,6 +280,12 @@ function Card({ r, selected, onToggle }) {
             <Check size={13} /> Approve
           </button>
         )}
+        {r.member_id && r.member_public === false && (
+          <button disabled={busy || sharing} onClick={onShare}
+            className="flex items-center gap-1.5 rounded-lg bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent hover:bg-accent/20 disabled:opacity-40">
+            <Share2 size={13} /> Share to public
+          </button>
+        )}
         <button disabled={busy || r.status === 'rejected'} onClick={reject}
           className="flex items-center gap-1.5 rounded-lg bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 disabled:opacity-40">
           <X size={13} /> Reject
@@ -338,7 +345,7 @@ function Insights({ rows }) {
 
 export default function AdminApplications() {
   const user = useStore((s) => s.user);
-  const { registrations, fetchRegistrations } = useStore(useShallow((s) => ({ registrations: s.registrations, fetchRegistrations: s.fetchRegistrations })));
+  const { registrations, fetchRegistrations, shareMembers } = useStore(useShallow((s) => ({ registrations: s.registrations, fetchRegistrations: s.fetchRegistrations, shareMembers: s.shareMembers })));
   const [type, setType] = useState('committee');
   const [status, setStatus] = useState('all');
   const [q, setQ] = useState('');
@@ -347,7 +354,11 @@ export default function AdminApplications() {
   const [loading, setLoading] = useState(true);
   const [sel, setSel] = useState(() => new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [view, setView] = useState('cards'); // cards for actions, table for the full sheet
+
+  // applicants whose team row is still hidden from the public Team page
+  const unshared = useMemo(() => registrations.filter((r) => r.type === type && r.member_id && r.member_public === false), [registrations, type]);
 
   useEffect(() => {
     fetchRegistrations().catch(() => toast.error('Could not load applications')).finally(() => setLoading(false));
@@ -359,6 +370,7 @@ export default function AdminApplications() {
   [registrations, type, status, q]);
 
   const picked = useMemo(() => rows.filter((r) => sel.has(r.id)), [rows, sel]);
+  const pickedUnshared = useMemo(() => picked.filter((r) => r.member_id && r.member_public === false), [picked]);
   const allPicked = rows.length > 0 && picked.length === rows.length;
   const toggle = (id) => setSel((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const toggleAll = () => setSel(allPicked ? new Set() : new Set(rows.map((r) => r.id)));
@@ -385,6 +397,19 @@ export default function AdminApplications() {
     setBulkBusy(false);
     setSel(new Set());
     (ok === n ? toast.success : toast.error)(`${ok} of ${n} ${kind === 'trash' ? 'moved to Trash' : kind === 'approve' ? 'approved' : 'rejected'}`);
+  };
+
+  /** Put the people behind these applications on the public Team page — sharing keeps the row, post and photo editable. */
+  const shareToPublic = async (list) => {
+    const people = (list || []).filter((r) => r.member_id && r.member_public === false);
+    if (!people.length) return toast('Nobody here is waiting to be shared');
+    setSharing(true);
+    try {
+      const res = await shareMembers(people.map((r) => r.member_id), true);
+      await fetchRegistrations().catch(() => {}); // refresh the "Not public" badges
+      toast.success(`${res.shared} ${res.shared === 1 ? 'person is' : 'people are'} on the public Team page now`);
+    } catch (e) { toast.error(e.response?.data?.error || 'Could not share the team'); }
+    setSharing(false);
   };
 
   const count = (t) => registrations.filter((r) => r.type === t).length;
@@ -441,6 +466,20 @@ export default function AdminApplications() {
         </div>
       </div>
 
+      {unshared.length > 0 && (
+        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-amber-500/20 text-amber-600"><EyeOff size={16} /></span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-fg">{unshared.length} selected {unshared.length === 1 ? 'applicant is' : 'applicants are'} not on the public Team page yet</p>
+            <p className="text-xs text-fg2">They are already in the team but hidden from the website. Share them here, then keep editing freely.</p>
+          </div>
+          <button disabled={sharing} onClick={() => shareToPublic(unshared)}
+            className="flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white disabled:opacity-40">
+            {sharing ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} />} Share to public
+          </button>
+        </div>
+      )}
+
       {rows.length > 0 && (
         <div className="sticky top-2 z-20 mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface/95 px-4 py-3 shadow-[var(--shadow-md)] backdrop-blur">
           <label className="flex cursor-pointer items-center gap-2 text-sm text-fg2">
@@ -453,6 +492,7 @@ export default function AdminApplications() {
               {type === 'general' && <button disabled={bulkBusy} onClick={() => bulk('approve')} className="flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-600 disabled:opacity-40"><Check size={13} /> Approve</button>}
               <button disabled={bulkBusy} onClick={() => bulk('reject')} className="flex items-center gap-1.5 rounded-lg bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 disabled:opacity-40"><X size={13} /> Reject</button>
               {canDelete(user) && <button disabled={bulkBusy} onClick={() => bulk('trash')} className="flex items-center gap-1.5 rounded-lg bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-600 disabled:opacity-40"><Trash2 size={13} /> Trash</button>}
+              {pickedUnshared.length > 0 && <button disabled={sharing} onClick={() => shareToPublic(pickedUnshared)} className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"><Share2 size={13} /> Share {pickedUnshared.length} to public</button>}
               <button onClick={() => exportDoc('pdf', { type, status, q, ids: picked.map((r) => r.id) })} className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-fg2 hover:border-tech hover:text-tech"><FileText size={13} /> PDF</button>
               <button onClick={() => saveFile('/registrations/zip', { type, status, q, ids: picked.map((r) => r.id).join(',') }, 'applications-selected.zip')} className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-fg2 hover:border-tech hover:text-tech"><Download size={13} /> ZIP + photos</button>
               <button onClick={() => exportDoc('docx', { type, status, q, ids: picked.map((r) => r.id) })} className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-fg2 hover:border-tech hover:text-tech"><FileType2 size={13} /> Word</button>
@@ -469,7 +509,7 @@ export default function AdminApplications() {
       ) : view === 'table' ? (
         <ApplicationsTable rows={rows} q={q} onOpen={(r) => { setQ(r.student_id || r.full_name); setView('cards'); }} />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">{rows.map((r) => <Card key={r.id} r={r} selected={sel.has(r.id)} onToggle={() => toggle(r.id)} />)}</div>
+        <div className="grid gap-4 xl:grid-cols-2">{rows.map((r) => <Card key={r.id} r={r} selected={sel.has(r.id)} onToggle={() => toggle(r.id)} onShare={() => shareToPublic([r])} sharing={sharing} />)}</div>
       )}
     </div>
   );

@@ -313,7 +313,10 @@ const useStore = create((set, get) => ({
   selectRegistration: async (id, payload) => {
     const res = await api.post(`/registrations/${id}/select`, payload);
     set((s) => ({
-      registrations: s.registrations.map((r) => (r.id === id ? res.data.registration : r)),
+      // the applications page shows whether the new team member is public yet
+      registrations: s.registrations.map((r) => (r.id === id
+        ? { ...res.data.registration, member_id: res.data.member?.id ?? null, member_public: res.data.shared === false ? false : true }
+        : r)),
       members: [...s.members, res.data.member],
     }));
     return res.data;
