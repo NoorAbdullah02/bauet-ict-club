@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
 import { formalDate, formalTime } from '../lib/format';
 import { motion } from 'framer-motion';
 import { ArrowUpRight, CalendarDays, MapPin, Pin, Crown, Users, Megaphone, Code, Trophy, Lightbulb, Cpu } from 'lucide-react';
@@ -40,6 +41,10 @@ function Head({ tag, title, to, cta }) {
 export default function HomeSections() {
   const t = useT();
   const { events, notices, members } = useStore(useShallow((s) => ({ events: s.events, notices: s.notices, members: s.members })));
+  const sessions = useStore((s) => s.sessions);
+  const fetchSessions = useStore((s) => s.fetchSessions);
+  useEffect(() => { fetchSessions().catch(() => {}); }, [fetchSessions]);
+  const currentLabel = sessions?.find((s) => s.is_current)?.label || null;
   const settings = useStore((s) => s.settings);
   const upcoming = [...events].sort((a, b) => new Date(a.date) - new Date(b.date)).slice(0, 3);
   const pinned = [...notices].sort((a, b) => Number(b.pinned) - Number(a.pinned)).slice(0, 3);
@@ -77,7 +82,7 @@ export default function HomeSections() {
 
       <NextEvent events={events} />
 
-      <PanelShowcase members={members} />
+      <PanelShowcase members={members} currentLabel={currentLabel} />
 
       <section className="section">
         <div className="container grid gap-12 lg:grid-cols-[1.5fr_1fr] [&>*]:min-w-0">

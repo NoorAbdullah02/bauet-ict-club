@@ -15,8 +15,8 @@ function Photo({ m, i = 0, className = '', textSize = 'text-5xl' }) {
 
 const fade = (i = 0) => ({ initial: { opacity: 0, y: 28 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: '-60px' }, transition: { delay: Math.min(i, 8) * 0.07, duration: 0.7, ease: [0.16, 1, 0.3, 1] } });
 
-export default function PanelShowcase({ members }) {
-  const { label, leaders, core, chiefs, total, ambassadors, ambLabel } = latestPanel(members);
+export default function PanelShowcase({ members, currentLabel = null }) {
+  const { label, leaders, core, chiefs, total, ambassadors, ambLabel, isCurrent } = latestPanel(members, currentLabel);
   if (!label) return null;
 
   const president = leaders.find((m) => /^President/i.test(m.position)) || leaders[0];
@@ -33,7 +33,7 @@ export default function PanelShowcase({ members }) {
           <div>
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.2em] text-tech">
               <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-tech/60" /><span className="relative inline-flex size-2 rounded-full bg-tech" /></span>
-              Current committee
+              {isCurrent ? 'Current committee' : 'Previous committee'}
             </div>
             <h2 className="text-[clamp(2.2rem,5vw,3.8rem)] leading-[1.02] text-fg">Meet the <span className="bg-clip-text text-transparent grad-anim" style={{ backgroundImage: 'var(--grad-text)' }}>{label}</span> committee</h2>
             <p className="mt-3 flex items-center gap-2 text-sm text-fg2"><Users size={15} className="text-accent" /> {total} members leading the club this semester</p>
