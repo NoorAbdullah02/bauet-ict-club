@@ -34,9 +34,9 @@
   --accent-rgb: 31, 79, 216;
   --accent-light: rgba(31,79,216,0.08);
   --tech: #09704E; /* darker green: readable as text and with white text on top */
-  --tech-rgb: 11, 127, 88;
+  --tech-rgb: 9, 112, 78;
   --on-accent: #FFFFFF; /* text colour on a filled accent chip */
-  --tech-light: rgba(14,159,110,0.09);
+  --tech-light: rgba(9,112,78,0.09);
   --navy: #0A1A4A;
   --navy-light: #12307F;
   --success: #16A34A;
@@ -161,7 +161,7 @@ body::after {
   background-image:
     linear-gradient(rgba(var(--accent-rgb),0.07) 1px, transparent 1px),
     linear-gradient(90deg, rgba(var(--accent-rgb),0.07) 1px, transparent 1px),
-    radial-gradient(ellipse 120% 90% at 50% 40%, transparent 55%, rgba(5,10,35,0.10) 100%);
+    radial-gradient(ellipse 120% 90% at 50% 40%, transparent 60%, rgba(5,10,35,0.04) 100%);
   background-size: 64px 64px, 64px 64px, auto;
   -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 40%, #000 25%, transparent 85%);
   mask-image: radial-gradient(ellipse 85% 75% at 50% 40%, #000 25%, transparent 85%);
