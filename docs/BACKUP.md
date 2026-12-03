@@ -27,3 +27,13 @@ openssl enc -d -aes-256-cbc -pbkdf2 -in bauet-backup.tar.gz.enc | tar -xz
 It asks for the passphrase (typing it there keeps it out of your shell history).
 
 Not inside: pictures (they stay on Cloudinary), password hashes, 2FA secrets, phone push tokens.
+
+**Restore drill (test that a backup actually restores):**
+
+1. **Identify the release** — open **Releases** and pick the `backup-...` you want to restore from (the 12 newest are kept).
+2. **Download the encrypted archive** — `gh release download <tag> -n 'backup-*.tar.gz.enc'` (or click the asset in the browser).
+3. **Decrypt** — `openssl enc -d -aes-256-cbc -pbkdf2 -in backup-*.tar.gz.enc -out backup.tar.gz` (it asks for the `BACKUP_PASSPHRASE`).
+4. **Inspect the contents** — `tar -tzf backup.tar.gz` and confirm the expected tables (`admins`, `members`, `settings`) are present.
+5. **Restore to a test database** — `PGPASSWORD=... psql "dbname=bauet_test" < backup.sql` (or `pg_restore` if the release stored a `pg_dump`-style dump).
+6. **Compare row counts** — `SELECT count(*) FROM admins; SELECT count(*) FROM members; SELECT count(*) FROM settings;` and check they match the production snapshot.
+7. **Clean up** — delete the temporary files and the throw-away test database.
