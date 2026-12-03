@@ -42,6 +42,7 @@ export default function HomeSections() {
   const t = useT();
   const { events, notices, members } = useStore(useShallow((s) => ({ events: s.events, notices: s.notices, members: s.members })));
   const sessions = useStore((s) => s.sessions);
+  const sessionsLoaded = useStore((s) => s.sessionsLoaded);
   const fetchSessions = useStore((s) => s.fetchSessions);
   useEffect(() => { fetchSessions().catch(() => {}); }, [fetchSessions]);
   const currentLabel = sessions?.find((s) => s.is_current)?.label || null;
@@ -82,7 +83,8 @@ export default function HomeSections() {
 
       <NextEvent events={events} />
 
-      <PanelShowcase members={members} currentLabel={currentLabel} />
+      {/* wait for the running committee before drawing the showcase, so an older committee never flashes first */}
+      {sessionsLoaded && <PanelShowcase members={members} currentLabel={currentLabel} />}
 
       <section className="section">
         <div className="container grid gap-12 lg:grid-cols-[1.5fr_1fr] [&>*]:min-w-0">

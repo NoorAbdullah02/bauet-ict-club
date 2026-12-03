@@ -53,6 +53,7 @@ const useStore = create((set, get) => ({
   registrations: [],
   trash: { items: [], retentionDays: 30 },
   sessions: [],
+  sessionsLoaded: false,
   settings: cachedBoot?.settings || null,
   user: null,
   loading: !cachedBoot,
@@ -209,7 +210,7 @@ const useStore = create((set, get) => ({
 
   fetchSessions: async () => {
     const res = await api.get('/committees', { params: { _: Date.now() } });
-    set({ sessions: res.data });
+    set({ sessions: res.data, sessionsLoaded: true });
   },
 
   launchCommittee: async (payload) => {
