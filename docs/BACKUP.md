@@ -10,7 +10,7 @@
 2. Actions -> Weekly backup -> Run workflow (to try it once).
 3. Download: repo -> **Releases** -> the newest `backup-...` -> the `.tar.gz.enc` file (the 12 newest are kept).
 
-If the run says **"this database has no tables"** or **"all ... tables in this database are empty"**, the secret `BACKUP_DATABASE_URL` points at the wrong database (or a wrong Neon branch): copy the exact `DATABASE_URL` value from Render -> Environment and save the secret again. An all-empty database is rejected on purpose, so a wrong secret can never overwrite the newest good backup with an empty one.
+If the run says **"this database has no tables"** or **"all ... tables in this database are empty"**, the secret `BACKUP_DATABASE_URL` points at the wrong database (for example the database of another Render service): copy the exact `DATABASE_URL` value from Render -> Environment and save the secret again. An all-empty database is rejected on purpose, so a wrong secret can never overwrite the newest good backup with an empty one.
 
 An **incomplete** dump is rejected too, before any file is written: if a table of the `public` schema is in the database but missing from the dump (a table that cannot be read would otherwise be skipped silently), or if `admins`, `members` or `settings` has **zero rows**, the run fails and the message names the table and its row count — so a partial dump can never replace the newest good backup. `push_tokens` and `push_log` are left out of every backup on purpose, so they are not counted as missing.
 
