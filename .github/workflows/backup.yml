@@ -1,7 +1,8 @@
 name: Weekly backup
 # Saves every table of the Neon database, encrypted, as a file of a private GitHub release (the 12 newest are kept). Needs two repository secrets:
 #   BACKUP_DATABASE_URL  = the Neon connection string        BACKUP_PASSPHRASE = a long secret phrase (needed to open the backup)
-# Optional, for a Telegram alert when a run fails: TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (the same values as on Render).
+# Optional, for a Telegram alert when a run fails or is skipped: TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (the same values as on Render).
+# A run where BACKUP_DATABASE_URL / BACKUP_PASSPHRASE are missing is marked failed (not green) so weeks without a backup are noticed.
 on:
   schedule:
     - cron: '30 21 * * 0' # Sunday 21:30 UTC = Monday 03:30 Bangladesh
@@ -18,7 +19,20 @@ jobs:
       - name: Check secrets
         env: { DB: '${{ secrets.BACKUP_DATABASE_URL }}', PP: '${{ secrets.BACKUP_PASSPHRASE }}' }
         run: |
-          [ -n "$DB" ] && [ -n "$PP" ] || { echo "::warning::Add the repository secrets BACKUP_DATABASE_URL and BACKUP_PASSPHRASE (see docs/BACKUP.md). Nothing was backed up."; echo SKIP=1 >> "$GITHUB_ENV"; }
+          MISSING=""
+          [ -n "$DB" ] || MISSING="${MISSING:+$MISSING, }BACKUP_DATABASE_URL"
+          [ -n "$PP" ] || MISSING="${MISSING:+$MISSING, }BACKUP_PASSPHRASE"
+          if [ -n "$MISSING" ]; then
+            echo "::warning::Add the repository secrets $MISSING (see docs/BACKUP.md). Nothing was backed up."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+            echo "MISSING=$MISSING" >> "$GITHUB_ENV"
+          fi
+      # A skipped week must not look green: without this, a missing secret means no backup for months and nobody notices.
+      - name: Fail when the backup secrets are missing
+        if: env.SKIP == '1'
+        run: |
+          echo "::error::No backup ran: the repository secrets $MISSING are missing (see docs/BACKUP.md)."
+          exit 1
       - name: Dump and encrypt
         if: env.SKIP != '1'
         working-directory: server
@@ -39,8 +53,8 @@ jobs:
           # keep the 12 newest backups
           gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^backup-' | sort -r | tail -n +13 | while read -r t; do gh release delete "$t" --yes --cleanup-tag || true; done
       # A failed backup must be noticed: without this it silently keeps the previous release as "latest".
-      - name: Alert Telegram when the backup fails
-        if: failure()
+      - name: Alert Telegram when the backup fails or was skipped
+        if: failure() || env.SKIP == '1'
         env:
           TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -51,7 +65,11 @@ jobs:
             echo "::warning::The backup failed, but TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID are not set as repository secrets, so no Telegram alert was sent. See docs/BACKUP.md."
             exit 0
           fi
-          TEXT=$(printf '⚠️ Weekly database backup FAILED\n\nThe backup did not finish, so the newest good backup is still the previous release.\nMost often BACKUP_DATABASE_URL is the wrong database (or branch): it must be the exact DATABASE_URL from Render → Environment, and a database whose tables all have zero rows is rejected on purpose.\n\nRun log: %s' "$RUN_URL")
+          if [ "$SKIP" = "1" ]; then
+            TEXT=$(printf '⚠️ Weekly database backup did NOT run\n\nNo backup was made this week: the repository secrets %s are not set, so the run skipped the dump. Every week it stays missing, the newest backup gets older.\nAdd them in GitHub → Settings → Secrets and variables → Actions (see docs/BACKUP.md).\n\nRun log: %s' "$MISSING" "$RUN_URL")
+          else
+            TEXT=$(printf '⚠️ Weekly database backup FAILED\n\nThe backup did not finish, so the newest good backup is still the previous release.\nMost often BACKUP_DATABASE_URL is the wrong database (or branch): it must be the exact DATABASE_URL from Render → Environment, and a database whose tables all have zero rows is rejected on purpose.\n\nRun log: %s' "$RUN_URL")
+          fi
           SENT=0
           for ID in $(printf '%s %s' "$CHAT" "$MORE" | tr ',;' '  '); do
             [ -n "$ID" ] || continue
