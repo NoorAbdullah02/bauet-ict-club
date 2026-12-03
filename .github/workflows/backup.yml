@@ -23,7 +23,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           NOW=$(date -u +%s)
-          LIMIT=$((8 * 86400))
           PROBLEM=""
           # the first run has nothing to compare with, so it cannot be "late"
           RUNS=$(gh run list --workflow=backup.yml --limit 2 --json databaseId -q 'length' 2>/dev/null || echo 1)

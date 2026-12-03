@@ -20,4 +20,4 @@ async function dump() {
   entries.push({ name: 'README.txt', data: `BAUET ICT Club backup\nMade ${new Date().toISOString()}\nOne JSON file per table (${entries.length} tables). Pictures are not inside: they stay on Cloudinary.\nPassword hashes, 2FA secrets and phone push tokens are not included.\n` });
   return entries;
 }
-module.exports = { dump };
+module.exports = { dump, SKIP };
