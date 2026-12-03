@@ -16,6 +16,36 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm, cache-dependency-path: server/package-lock.json }
+      # A backup that quietly stops is the real risk: a green run cannot say that the previous weeks were never backed up,
+      # so the age of the newest release and of the last scheduled run are checked on every run.
+      - name: Check the newest backup is recent
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOW=$(date -u +%s)
+          LIMIT=$((8 * 86400))
+          PROBLEM=""
+          # the first run has nothing to compare with, so it cannot be "late"
+          RUNS=$(gh run list --workflow=backup.yml --limit 2 --json databaseId -q 'length' 2>/dev/null || echo 1)
+          NEWEST=$(gh release list --limit 200 --json tagName,publishedAt -q '.[] | select(.tagName | startswith("backup-")) | .publishedAt' | sort -r | head -n 1)
+          if [ -z "$NEWEST" ]; then
+            if [ "$RUNS" -gt 1 ]; then PROBLEM="No backup release exists at all, although this workflow has already run: no backup was ever produced."; fi
+          else
+            AGE=$(( (NOW - $(date -u -d "$NEWEST" +%s)) / 86400 ))
+            if [ "$AGE" -gt 8 ]; then PROBLEM="The newest backup is $AGE days old (release of $NEWEST): the weekly backup has not produced a file for over a week."; fi
+          fi
+          SCHEDULED=$(gh run list --workflow=backup.yml --event=schedule --limit 30 --json createdAt -q '.[].createdAt' | sort -r | head -n 1)
+          if [ -z "$SCHEDULED" ]; then
+            if [ "$RUNS" -gt 1 ]; then PROBLEM="${PROBLEM:+$PROBLEM }No scheduled run of this workflow was ever recorded: the schedule is not firing (or was disabled after 60 quiet days)."; fi
+          else
+            SAGE=$(( (NOW - $(date -u -d "$SCHEDULED" +%s)) / 86400 ))
+            if [ "$SAGE" -gt 8 ]; then PROBLEM="${PROBLEM:+$PROBLEM }The last scheduled run was $SAGE days ago: the weekly schedule is not firing (GitHub disables a schedule after 60 quiet days)."; fi
+          fi
+          if [ -n "$PROBLEM" ]; then
+            echo "::warning::$PROBLEM"
+            echo "STALE=1" >> "$GITHUB_ENV"
+            echo "STALE_MSG=$PROBLEM" >> "$GITHUB_ENV"
+          fi
       - name: Check secrets
         env: { DB: '${{ secrets.BACKUP_DATABASE_URL }}', PP: '${{ secrets.BACKUP_PASSPHRASE }}' }
         run: |
@@ -53,8 +83,8 @@ jobs:
           # keep the 12 newest backups
           gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^backup-' | sort -r | tail -n +13 | while read -r t; do gh release delete "$t" --yes --cleanup-tag || true; done
       # A failed backup must be noticed: without this it silently keeps the previous release as "latest".
-      - name: Alert Telegram when the backup fails or was skipped
-        if: failure() || env.SKIP == '1'
+      - name: Alert Telegram when the backup fails, was skipped, or is behind
+        if: failure() || env.SKIP == '1' || env.STALE == '1'
         env:
           TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -65,11 +95,17 @@ jobs:
             echo "::warning::The backup failed, but TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID are not set as repository secrets, so no Telegram alert was sent. See docs/BACKUP.md."
             exit 0
           fi
-          if [ "$SKIP" = "1" ]; then
-            TEXT=$(printf '⚠️ Weekly database backup did NOT run\n\nNo backup was made this week: the repository secrets %s are not set, so the run skipped the dump. Every week it stays missing, the newest backup gets older.\nAdd them in GitHub → Settings → Secrets and variables → Actions (see docs/BACKUP.md).\n\nRun log: %s' "$MISSING" "$RUN_URL")
+          if [ "${SKIP:-}" = "1" ]; then
+            TITLE='⚠️ Weekly database backup did NOT run'
+            BODY=$(printf 'No backup was made this week: the repository secrets %s are not set, so the run skipped the dump. Every week it stays missing, the newest backup gets older.\nAdd them in GitHub → Settings → Secrets and variables → Actions (see docs/BACKUP.md).' "$MISSING")
+          elif [ "${STALE:-}" = "1" ]; then
+            TITLE='⚠️ Weekly database backup is behind'
+            BODY=$(printf '%s\nOpen Actions → Weekly backup and read the newest run; if the workflow is disabled, press "Enable workflow".' "$STALE_MSG")
           else
-            TEXT=$(printf '⚠️ Weekly database backup FAILED\n\nThe backup did not finish, so the newest good backup is still the previous release.\nMost often BACKUP_DATABASE_URL is the wrong database (or branch): it must be the exact DATABASE_URL from Render → Environment, and a database whose tables all have zero rows is rejected on purpose.\n\nRun log: %s' "$RUN_URL")
+            TITLE='⚠️ Weekly database backup FAILED'
+            BODY=$(printf 'The backup did not finish, so the newest good backup is still the previous release.\nMost often BACKUP_DATABASE_URL is the wrong database (or branch): it must be the exact DATABASE_URL from Render → Environment, and a database whose tables all have zero rows is rejected on purpose.')
           fi
+          TEXT=$(printf '%s\n\n%s\n\nRun log: %s' "$TITLE" "$BODY" "$RUN_URL")
           SENT=0
           for ID in $(printf '%s %s' "$CHAT" "$MORE" | tr ',;' '  '); do
             [ -n "$ID" ] || continue

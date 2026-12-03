@@ -14,6 +14,8 @@ If the run says **"this database has no tables"** or **"all ... tables in this d
 
 If a run fails, the workflow also messages the admin Telegram chat(s) with the run link, so a broken secret does not go unnoticed until you need a restore.
 
+Every run also looks back before it dumps: if the newest `backup-...` release is more than **8 days** old, if no release exists although the workflow has already run, or if no *scheduled* run was recorded for over 8 days (GitHub disables a schedule after 60 quiet days, and a schedule that never fires leaves no failed run to notice), the run warns — and the Telegram alert says "backup is behind" with the reason. Open Actions -> Weekly backup, then "Enable workflow" if it was turned off.
+
 If `BACKUP_DATABASE_URL` or `BACKUP_PASSPHRASE` is not set at all, the run does **not** pass quietly: it is marked as a failed run (so it is red in Actions) and sends a "backup did NOT run" Telegram alert naming the missing secret. A silent skip would otherwise mean no backup for weeks without anyone noticing.
 
 **Open a backup:**
