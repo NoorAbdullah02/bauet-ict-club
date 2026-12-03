@@ -27,7 +27,7 @@ async function sendBackupToTelegram({ caption } = {}) {
   }
 
   try {
-    const entries = await dump();
+    const { entries } = await dump();
     const zipBuf = await zipEntriesToBuffer(entries);
     const dateStr = new Date().toISOString().slice(0, 10);
     const filename = `bauet-ict-club-backup-${dateStr}.zip`;
