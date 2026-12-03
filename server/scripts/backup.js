@@ -19,6 +19,12 @@ const { dump } = require('../utils/backupData');
     process.exit(1);
   }
   const rows = tables.reduce((n, e) => n + e.count, 0);
+  // A schema with every table empty is almost always the wrong database (or a wrong branch): a backup of it
+  // would quietly replace the newest good release, so fail instead of saving an empty dump.
+  if (!rows) {
+    console.error(`Backup failed: all ${tables.length} tables in this database are empty, so BACKUP_DATABASE_URL is probably the wrong database. Copy the exact DATABASE_URL from Render -> Environment and save the secret again.`);
+    process.exit(1);
+  }
   for (const e of entries) fs.writeFileSync(path.join(dir, e.name), e.data);
   console.log(`Backed up ${tables.length} tables, ${rows} rows: ${tables.map((e) => `${e.name.replace('.json', '')}(${e.count})`).join(', ')}`);
   process.exit(0);

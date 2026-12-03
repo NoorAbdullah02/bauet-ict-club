@@ -1,6 +1,7 @@
 name: Weekly backup
 # Saves every table of the Neon database, encrypted, as a file of a private GitHub release (the 12 newest are kept). Needs two repository secrets:
 #   BACKUP_DATABASE_URL  = the Neon connection string        BACKUP_PASSPHRASE = a long secret phrase (needed to open the backup)
+# Optional, for a Telegram alert when a run fails: TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (the same values as on Render).
 on:
   schedule:
     - cron: '30 21 * * 0' # Sunday 21:30 UTC = Monday 03:30 Bangladesh
@@ -37,3 +38,23 @@ jobs:
           gh release create "$TAG" "bauet-$TAG.tar.gz.enc" --title "Database backup $(date -u +%Y-%m-%d)" --notes "Encrypted backup of every table. Open it with the BACKUP_PASSPHRASE (see docs/BACKUP.md)." --latest=false
           # keep the 12 newest backups
           gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^backup-' | sort -r | tail -n +13 | while read -r t; do gh release delete "$t" --yes --cleanup-tag || true; done
+      # A failed backup must be noticed: without this it silently keeps the previous release as "latest".
+      - name: Alert Telegram when the backup fails
+        if: failure()
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MORE: ${{ secrets.TELEGRAM_ADMIN_CHAT_IDS }}
+          RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$TOKEN" ] || { [ -z "$CHAT" ] && [ -z "$MORE" ]; }; then
+            echo "::warning::The backup failed, but TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID are not set as repository secrets, so no Telegram alert was sent. See docs/BACKUP.md."
+            exit 0
+          fi
+          TEXT=$(printf '⚠️ Weekly database backup FAILED\n\nThe backup did not finish, so the newest good backup is still the previous release.\nMost often BACKUP_DATABASE_URL is the wrong database (or branch): it must be the exact DATABASE_URL from Render → Environment, and a database whose tables all have zero rows is rejected on purpose.\n\nRun log: %s' "$RUN_URL")
+          SENT=0
+          for ID in $(printf '%s %s' "$CHAT" "$MORE" | tr ',;' '  '); do
+            [ -n "$ID" ] || continue
+            if curl -fsS --retry 2 --max-time 15 "https://api.telegram.org/bot$TOKEN/sendMessage" --data-urlencode "chat_id=$ID" --data-urlencode "text=$TEXT"; then SENT=$((SENT + 1)); else echo "::warning::Telegram alert could not be sent to $ID"; fi
+          done
+          echo "Telegram alerts sent: $SENT"

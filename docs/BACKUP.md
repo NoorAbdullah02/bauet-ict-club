@@ -6,10 +6,13 @@
 1. GitHub repo -> Settings -> Secrets and variables -> Actions -> New repository secret:
    - `BACKUP_DATABASE_URL` = the Neon connection string
    - `BACKUP_PASSPHRASE` = a long phrase only you know (write it down: without it the backup cannot be opened)
+   - `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` = the same values as on Render, so a failed run sends a Telegram alert (optional, but without them a failure is only visible in the Actions log)
 2. Actions -> Weekly backup -> Run workflow (to try it once).
 3. Download: repo -> **Releases** -> the newest `backup-...` -> the `.tar.gz.enc` file (the 12 newest are kept).
 
-If the run says **"this database has no tables"**, the secret `BACKUP_DATABASE_URL` points at the wrong database: copy the exact `DATABASE_URL` value from Render -> Environment and save the secret again.
+If the run says **"this database has no tables"** or **"all ... tables in this database are empty"**, the secret `BACKUP_DATABASE_URL` points at the wrong database (or a wrong Neon branch): copy the exact `DATABASE_URL` value from Render -> Environment and save the secret again. An all-empty database is rejected on purpose, so a wrong secret can never overwrite the newest good backup with an empty one.
+
+If a run fails, the workflow also messages the admin Telegram chat(s) with the run link, so a broken secret does not go unnoticed until you need a restore.
 
 **Open a backup:**
 ```bash
