@@ -4,7 +4,7 @@
 
 **Automatic (weekly, free):** GitHub Actions "Weekly backup" runs every Monday 03:30 Bangladesh time. Setup once:
 1. GitHub repo -> Settings -> Secrets and variables -> Actions -> New repository secret:
-   - `BACKUP_DATABASE_URL` = the Neon connection string
+   - `BACKUP_DATABASE_URL` = a copy of the **`DATABASE_URL` from Render -> Environment** (not a connection string taken from the Neon dashboard: it must be the same database the site itself uses)
    - `BACKUP_PASSPHRASE` = a long phrase only you know (write it down: without it the backup cannot be opened)
    - `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` = the same values as on Render, so a failed or skipped run sends a Telegram alert (optional, but without them a failure is only visible in the Actions log)
 2. Actions -> Weekly backup -> Run workflow (to try it once).
