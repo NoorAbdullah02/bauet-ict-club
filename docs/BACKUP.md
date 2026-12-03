@@ -12,6 +12,8 @@
 
 If the run says **"this database has no tables"** or **"all ... tables in this database are empty"**, the secret `BACKUP_DATABASE_URL` points at the wrong database (or a wrong Neon branch): copy the exact `DATABASE_URL` value from Render -> Environment and save the secret again. An all-empty database is rejected on purpose, so a wrong secret can never overwrite the newest good backup with an empty one.
 
+An **incomplete** dump is rejected too, before any file is written: if a table of the `public` schema is in the database but missing from the dump (a table that cannot be read would otherwise be skipped silently), or if `admins`, `members` or `settings` has **zero rows**, the run fails and the message names the table and its row count — so a partial dump can never replace the newest good backup. `push_tokens` and `push_log` are left out of every backup on purpose, so they are not counted as missing.
+
 If a run fails, the workflow also messages the admin Telegram chat(s) with the run link, so a broken secret does not go unnoticed until you need a restore.
 
 Every run also looks back before it dumps: if the newest `backup-...` release is more than **8 days** old, if no release exists although the workflow has already run, or if no *scheduled* run was recorded for over 8 days (GitHub disables a schedule after 60 quiet days, and a schedule that never fires leaves no failed run to notice), the run warns — and the Telegram alert says "backup is behind" with the reason. Open Actions -> Weekly backup, then "Enable workflow" if it was turned off.
