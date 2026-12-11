@@ -185,7 +185,10 @@ export default function MemberProfile() {
           <div className="relative h-44 sm:h-56 w-full overflow-hidden bg-gradient-to-r from-[#061440] via-[#0B2A78] to-[#1F4FD8]">
             <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, white 1px, transparent 0)', backgroundSize: '24px 24px' }} />
             <div className="absolute -right-16 -top-16 size-64 rounded-full bg-accent/20 blur-3xl" />
-            <div className="absolute bottom-4 left-6 flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-emerald-400">
+            {/* Anchored to the top: the profile photo below is pulled up into this banner's bottom edge
+                (see the -mt-16/-mt-20 on the content row), so a bottom-anchored line here would sit
+                under the photo and the role pill and read as garbled, overlapping text. */}
+            <div className="absolute top-4 left-6 flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-emerald-400">
               <span className="flex size-2 rounded-full bg-emerald-400 animate-ping" />
               Verified BAUET Tech Leader
             </div>
