@@ -1,5 +1,6 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../state/app_state.dart';
@@ -11,20 +12,37 @@ import 'crash.dart';
 class Push {
   static String? _token;
 
-  static Future<void> start(AppState state, GoRouter router) async {
+  static Future<void> start(AppState state, GoRouter router, GlobalKey<ScaffoldMessengerState> messenger) async {
     if (kIsWeb) return; // notifications are for the phone app
     try {
       await ensureFirebase();
       final messaging = FirebaseMessaging.instance;
-      if (state.pushOn) await _register(state);
+      if (state.pushOn) {
+        try {
+          await _register(state);
+        } catch (_) {
+          // the free server may still be waking up: one more try, otherwise this phone would get no news until the next start
+          Future.delayed(const Duration(seconds: 45), () => refresh(state));
+        }
+      }
       // the classic registration token is what the server's FCM HTTP v1 call expects
       // ignore: deprecated_member_use
       messaging.onTokenRefresh.listen((t) {
         _token = t;
         if (state.pushOn) state.api.registerPush(t, state.lang, state.pushTopics.toList()).catchError((_) {});
       });
-      // app open: just refresh the lists so the new event shows at once
-      FirebaseMessaging.onMessage.listen((_) => state.loadAll(fresh: true));
+      // app open: Android shows nothing by itself, so say it inside the app and refresh the lists
+      FirebaseMessaging.onMessage.listen((m) {
+        state.loadAll(fresh: true);
+        final title = m.notification?.title;
+        if (title == null || !state.pushOn) return;
+        messenger.currentState?.showSnackBar(SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 6),
+          content: Text([title, m.notification?.body].whereType<String>().join('\n')),
+          action: SnackBarAction(label: 'Open', onPressed: () => _open(router, m)),
+        ));
+      });
       // tapped a notification: open the page it is about
       FirebaseMessaging.onMessageOpenedApp.listen((m) => _open(router, m));
       final first = await messaging.getInitialMessage();
