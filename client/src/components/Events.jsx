@@ -122,21 +122,20 @@ export default function Events() {
           </motion.div>
         )}
 
-        {events.length > 0 && <>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'center', alignItems: 'center', marginBottom: 20 }}>
-          <div role="tablist" aria-label="Which events" style={{ display: 'inline-flex', padding: 4, borderRadius: 999, background: 'var(--bg-alt)', border: '1px solid var(--border)' }}>
+          {events.length > 0 && <div role="tablist" aria-label="Which events" style={{ display: 'inline-flex', padding: 4, borderRadius: 999, background: 'var(--bg-alt)', border: '1px solid var(--border)' }}>
             {[['upcoming', `Upcoming (${upcomingN})`], ['past', `Past events (${pastN})`], ['all', 'All']].map(([k, l]) => (
               <button key={k} role="tab" aria-selected={when === k} onClick={() => { setWhen(k); setPicked(true); setSem('all'); }}
                 style={{ padding: '9px 20px', borderRadius: 999, fontSize: 13, fontWeight: 600, background: when === k ? 'var(--accent)' : 'transparent', color: when === k ? 'var(--on-accent)' : 'var(--fg-secondary)', transition: 'all .2s' }}>{l}</button>
             ))}
-          </div>
+          </div>}
           <div role="group" aria-label="How to show events" style={{ display: 'inline-flex', padding: 4, borderRadius: 999, background: 'var(--bg-alt)', border: '1px solid var(--border)' }}>
             {[['list', 'List', List], ['calendar', 'Calendar', CalendarDays]].map(([k, l, I]) => (
               <button key={k} aria-pressed={view === k} onClick={() => setView(k)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 16px', borderRadius: 999, fontSize: 13, fontWeight: 600, background: view === k ? 'var(--accent)' : 'transparent', color: view === k ? 'var(--on-accent)' : 'var(--fg-secondary)', transition: 'all .2s' }}><I size={14} /> {l}</button>
             ))}
           </div>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search events')} aria-label={t('Search events')}
-            style={{ padding: '10px 18px', borderRadius: 999, border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--fg)', fontSize: 14, minWidth: 200, outline: 'none' }} />
+          {events.length > 0 && <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search events')} aria-label={t('Search events')}
+            style={{ padding: '10px 18px', borderRadius: 999, border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--fg)', fontSize: 14, minWidth: 200, outline: 'none' }} />}
         </div>
         {view === 'list' && when !== 'upcoming' && semesters.length > 1 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginBottom: 20 }}>
@@ -146,7 +145,7 @@ export default function Events() {
           </div>
         )}
 
-        <motion.div initial="hidden" animate={inView ? 'visible' : 'hidden'} variants={fadeUp} custom={1}
+        {events.length > 0 && <motion.div initial="hidden" animate={inView ? 'visible' : 'hidden'} variants={fadeUp} custom={1}
           style={{ display: 'flex', gap: 8, marginBottom: 40, flexWrap: 'wrap', justifyContent: 'center' }}>
           {categories.map((cat) => (
             <button key={cat} onClick={() => setFilter(cat)}
@@ -161,10 +160,9 @@ export default function Events() {
               {cat === 'all' ? 'All Events' : cat}
             </button>
           ))}
-        </motion.div>
-        </>}
+        </motion.div>}
 
-        {view === 'calendar' ? <EventCalendar events={calEvents} /> : <>
+        {view === 'calendar' ? <EventCalendar events={calEvents} sessions={sessions} /> : <>
         {sorted.length === 0 && (
           <EmptyState icon={Calendar} title={events.length ? 'No events match' : 'No events yet'} hint={events.length ? 'Try another filter or search word.' : 'New workshops, contests and seminars are announced here. Until then, try the weekly quiz.'} className="my-10">
             {events.length === 0 && <>

@@ -78,7 +78,7 @@ class _EventsScreenState extends State<EventsScreen> {
           ),
           const SizedBox(height: 18),
           if (_calendar)
-            EventCalendarView(events: state.events)
+            EventCalendarView(events: state.events, sessions: state.weeklySessions.where((s) => s.active).toList())
           else if (state.loading && !state.loadedOnce)
             const ShimmerList(count: 3, height: 250)
           else if (state.error != null && state.events.isEmpty)
