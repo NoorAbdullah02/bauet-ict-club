@@ -51,6 +51,8 @@ import '../screens/notices_screen.dart';
 import '../screens/projects_screen.dart';
 import '../screens/resources_screen.dart';
 import '../screens/leaderboard_screen.dart';
+import '../screens/quiz_screen.dart';
+import '../screens/admin/admin_quizzes_screen.dart';
 import '../screens/contests_screen.dart';
 import '../screens/jobs_screen.dart';
 import '../screens/my_card_screen.dart';
@@ -119,6 +121,7 @@ GoRouter buildRouter(AppState state) {
           GoRoute(path: '/projects', pageBuilder: (c, s) => _fade(s, const ProjectsScreen())),
           GoRoute(path: '/resources', pageBuilder: (c, s) => _fade(s, const ResourcesScreen())),
           GoRoute(path: '/leaderboard', pageBuilder: (c, s) => _fade(s, const LeaderboardScreen())),
+          GoRoute(path: '/quiz', pageBuilder: (c, s) => _fade(s, const QuizScreen())),
           GoRoute(path: '/contests', pageBuilder: (c, s) => _fade(s, const ContestsScreen())),
           GoRoute(path: '/jobs', pageBuilder: (c, s) => _fade(s, const JobsScreen())),
           GoRoute(path: '/jobs/remote', pageBuilder: (c, s) => _fade(s, const JobsScreen(remote: true))),
@@ -165,6 +168,7 @@ GoRouter buildRouter(AppState state) {
       GoRoute(path: '/admin/contest/:id', pageBuilder: (c, s) => _slide(s, _admin(AdminContestTeamsScreen(id: int.tryParse(s.pathParameters['id'] ?? '') ?? 0)))),
       GoRoute(path: '/admin/site', pageBuilder: (c, s) => _slide(s, _admin(const AdminSiteTextsScreen()))),
       GoRoute(path: '/admin/event-studio', pageBuilder: (c, s) => _slide(s, _admin(const AdminEventStudioScreen()))),
+      GoRoute(path: '/admin/quizzes', pageBuilder: (c, s) => _slide(s, _admin(const AdminQuizzesScreen()))),
       GoRoute(path: '/admin/points', pageBuilder: (c, s) => _slide(s, _admin(const AdminPointsScreen()))),
       GoRoute(path: '/admin/insights', pageBuilder: (c, s) => _slide(s, _admin(const AdminInsightsScreen()))),
       GoRoute(path: '/admin/activity', pageBuilder: (c, s) => _slide(s, _admin(const AdminActivityScreen()))),

@@ -8,7 +8,7 @@ import ChatBot from '../components/ChatBot';
 import useStore, { api } from '../context/store';
 
 const TITLES = {
-  '/': 'BAUET ICT Club | Where Technology Meets Innovation', '/about': 'About', '/events': 'Events', '/notices': 'Notices', '/projects': 'Projects', '/resources': 'Resource library', '/leaderboard': 'Leaderboard', '/contests': 'Contests', '/my-card': 'My member card', '/jobs': 'Jobs and internships', '/jobs/remote': 'Remote jobs',
+  '/': 'BAUET ICT Club | Where Technology Meets Innovation', '/about': 'About', '/events': 'Events', '/notices': 'Notices', '/projects': 'Projects', '/resources': 'Resource library', '/leaderboard': 'Leaderboard', '/quiz': 'Weekly quiz', '/contests': 'Contests', '/my-card': 'My member card', '/jobs': 'Jobs and internships', '/jobs/remote': 'Remote jobs',
   '/team': 'Executive Committee', '/ambassadors': 'Department Ambassadors', '/gallery': 'Gallery', '/achievements': 'Awards & Achievements', '/faq': 'FAQ',
   '/contact': 'Contact', '/join': 'Join the Club', '/join/committee': 'Apply for the Committee', '/join/general': 'Become a General Member', '/join/ambassador': 'Become a Department Ambassador', '/app': 'Get the App', '/data': 'Club data', '/ticket': 'Find my ticket',
 };

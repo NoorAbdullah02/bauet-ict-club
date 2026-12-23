@@ -30,7 +30,7 @@ export function PageTitle({ title, sub, children }) {
 }
 
 export function Drawer({ open, title, onClose, children, footer }) {
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-[300]">
@@ -47,6 +47,7 @@ export function Drawer({ open, title, onClose, children, footer }) {
         </div>
       )}
     </AnimatePresence>
+  , document.body
   );
 }
 

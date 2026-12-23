@@ -6,6 +6,7 @@ const { fail } = require('../utils/http');
 const { ensureCardOtpTable } = require('../utils/cardOtp');
 const { isAdminRequest, authMiddleware } = require('../middleware/auth');
 const mail = require('../utils/mailer');
+const { playerToken } = require('../utils/playerToken');
 
 const router = express.Router();
 const B32 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -276,6 +277,7 @@ router.post('/otp/verify', findLimiter, async (req, res) => {
       id: key,
       code: c,
       edit: editToken(key), // lets this person change their own photo / date of birth for 30 minutes
+      player: playerToken(email), // lets this person take quizzes
       path: `/card/${key}?c=${c}`,
       profilePath: `/member/${key}?c=${c}`,
     });

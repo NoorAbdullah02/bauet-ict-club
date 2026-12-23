@@ -504,6 +504,21 @@ class Api {
   /// Remote jobs read from Remotive and Remote OK: { enabled, jobs: [...], sources: [...] }.
   Future<Map<String, dynamic>> remoteJobs() async => _map(await _send(() => _dio.get('/remote-jobs')));
 
+  /// Weekly quiz. [player] is the token this returns for a good e-mail code.
+  Future<String> quizSignIn(String email, String code) async {
+    final d = _map(await _send(() => _dio.post('/card/otp/verify', data: {'email': email, 'code': code})));
+    return (d['player'] ?? '').toString();
+  }
+
+  Future<List<Map<String, dynamic>>> quizzes() async {
+    final d = await _send(() => _dio.get('/quizzes', queryParameters: {'_': DateTime.now().millisecondsSinceEpoch}));
+    return d is List ? d.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : [];
+  }
+
+  Future<Map<String, dynamic>> quizStart(int id, String player) async => _map(await _send(() => _dio.post('/quizzes/$id/start', data: {'player': player})));
+  Future<Map<String, dynamic>> quizSubmit(int id, String player, List<int?> answers) async => _map(await _send(() => _dio.post('/quizzes/$id/submit', data: {'player': player, 'answers': answers})));
+  Future<Map<String, dynamic>> quizReview(int id, String player) async => _map(await _send(() => _dio.post('/quizzes/$id/review', data: {'player': player})));
+
   /// Points and badges: the public leaderboard, and the points of one ticket's owner.
   Future<Map<String, dynamic>> leaderboard() async => _map(await _send(() => _dio.get('/points/leaderboard')));
   Future<Map<String, dynamic>> pointsOfTicket(String code) async => _map(await _send(() => _dio.get('/points/me', queryParameters: {'ticket': code})));

@@ -9,12 +9,12 @@ import './styles/global.css';
 window.addEventListener('vite:preloadError', (e) => {
   e.preventDefault();
   try {
-    if (sessionStorage.getItem('chunk-reload')) return;
-    sessionStorage.setItem('chunk-reload', '1');
-  } catch { /* storage blocked */ }
+    // at most once a minute: a file that stays missing must not reload the page for ever
+    if (Date.now() - Number(sessionStorage.getItem('chunk-reload') || 0) < 60000) return;
+    sessionStorage.setItem('chunk-reload', String(Date.now()));
+  } catch { return; /* storage blocked: without a memory, do not risk a loop */ }
   window.location.reload();
 });
-window.addEventListener('load', () => { try { sessionStorage.removeItem('chunk-reload'); } catch { /* ignore */ } });
 
 // works offline-friendly and loads faster on repeat visits (production only; the admin area is never cached)
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

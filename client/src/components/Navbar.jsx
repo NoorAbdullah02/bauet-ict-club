@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, Sun, Moon, Monitor, Shield, ArrowRight, Download, Search, ChevronDown, Briefcase, Globe2, Swords, Trophy, Library, HelpCircle, IdCard, Languages, Users, Calendar, Home, Info, Megaphone, Code2, Image, Award, Mail, GraduationCap } from 'lucide-react';
+import { Menu, X, Sun, Moon, Monitor, Shield, ArrowRight, Download, Search, ChevronDown, Briefcase, Globe2, Swords, Trophy, Library, HelpCircle, IdCard, Languages, Users, Calendar, Home, Info, Megaphone, Code2, Image, Award, Mail, GraduationCap, Brain } from 'lucide-react';
 import { Facebook } from '../lib/brandIcons';
 import { useShallow } from 'zustand/react/shallow';
 import Logo from './Logo';
@@ -25,7 +25,7 @@ export const LINKS = [
 
 /** The groups in the side menu and in the "More" menu. Every page of the site is reachable from here. */
 export const MENU_GROUPS = [
-  ['Opportunities', [['/jobs', 'Jobs', Briefcase], ['/jobs/remote', 'Remote jobs', Globe2], ['/contests', 'Contests', Swords], ['/leaderboard', 'Leaderboard', Trophy]]],
+  ['Opportunities', [['/jobs', 'Jobs', Briefcase], ['/jobs/remote', 'Remote jobs', Globe2], ['/contests', 'Contests', Swords], ['/quiz', 'Quiz', Brain], ['/leaderboard', 'Leaderboard', Trophy]]],
   ['The club', [['/notices', 'Notices', Megaphone], ['/projects', 'Projects', Code2], ['/ambassadors', 'Ambassadors', GraduationCap], ['/gallery', 'Gallery', Image], ['/achievements', 'Awards', Award], ['/resources', 'Resources', Library]]],
   ['Help', [['/faq', 'FAQ', HelpCircle], ['/data', 'Club data', Library], ['/ticket', 'Find my ticket', IdCard], ['/contact', 'Contact', Mail], ['/my-card', 'My member card', IdCard]]],
 ];

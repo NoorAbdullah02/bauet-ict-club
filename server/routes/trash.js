@@ -16,6 +16,7 @@ const KINDS = {
   posts: { label: 'Post', title: (r) => r.title, image: 'image_url' },
   event_registrations: { label: 'Event sign-up', title: (r) => r.full_name, sub: (r) => `event #${r.event_id}` },
   messages: { label: 'Message', title: (r) => r.subject || r.name, sub: (r) => r.email },
+  quizzes: { label: 'Quiz', title: (r) => r.title },
   registrations: { label: 'Application', title: (r) => r.full_name, sub: (r) => r.type, image: 'photo_url' },
 };
 require('../features').forEach((f) => { KINDS[f.table] = { label: f.label, title: f.title, sub: f.sub, image: f.image }; });

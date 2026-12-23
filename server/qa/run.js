@@ -1271,6 +1271,61 @@ const fill = (fields, i) => Object.fromEntries(fields.filter((f) => f.type !== '
       ok(unknown.s === 200 && resetMails().length === n0, 'an unknown account gets the same answer and no mail');
       XFF = '';
     }
+
+    ok((await call('GET', '/assets/gone-abc123.js')).s === 404, 'a missing build file is a 404, not the page');
+
+    // ---- weekly quiz ----
+    {
+      XFF = '10.8.8.8';
+      const hour = 3600e3, at = (ms) => new Date(Date.now() + ms).toISOString();
+      const body = { title: 'QA quiz', minutes: 5, points_each: 3, published: true, opens_at: at(-hour), closes_at: at(hour),
+        questions: [{ q: '2+2?', options: ['3', '4'], answer: 1 }, { q: 'HTML is a?', options: ['markup language', 'database'], answer: 0 }] };
+      ok((await call('POST', '/api/quizzes', body)).s === 401, 'only an admin can make a quiz');
+      ok((await call('POST', '/api/quizzes', { ...body, questions: [{ q: 'x', options: ['a'], answer: 0 }] }, T)).s === 400, 'a question needs two choices');
+      const made = await call('POST', '/api/quizzes', body, T);
+      ok(made.s === 201 && made.j?.id, 'admin makes a quiz', made.j);
+      const id = made.j?.id;
+      const listed = await call('GET', '/api/quizzes');
+      ok(listed.j?.some((q) => q.id === id && q.state === 'open' && q.count === 2) && !listed.t.includes('"answer"'), 'the public list shows the quiz without answers', listed.j);
+      ok((await call('POST', `/api/quizzes/${id}/start`, { player: 'made.up' })).s === 401, 'playing needs a confirmed e-mail');
+
+      const email = 'quizplayer@qa-club.dev';
+      const applied = await call('POST', '/api/registrations', { type: 'general', full_name: 'Quiz Player', email, student_id: 'QZ-001', department: 'CSE', batch: '20', phone: '01712345678', interests: ['Web Development'] });
+      const regs = await call('GET', '/api/registrations', undefined, T);
+      const rows = Array.isArray(regs.j) ? regs.j : regs.j?.items || regs.j?.rows || [];
+      const reg = rows.find((r) => r.email === email);
+      ok(!!reg, 'the quiz player applied', applied.j);
+      const signIn = async () => {
+        const n = mails.filter((m) => m.to === email && /Access Code/.test(m.subject)).length;
+        await call('POST', '/api/card/otp/request', { email });
+        let mail;
+        for (let i = 0; i < 25 && !mail; i++) { mail = mails.filter((m) => m.to === email && /Access Code/.test(m.subject))[n]; if (!mail) await new Promise((r) => setTimeout(r, 100)); }
+        const code = /Access Code: (\d{6})/.exec(mail?.subject || '')?.[1];
+        return (await call('POST', '/api/card/otp/verify', { email, code })).j?.player;
+      };
+      const player = await signIn();
+      ok(!!player, 'the e-mailed code gives a player token');
+      ok((await call('POST', `/api/quizzes/${id}/start`, { player })).s === 403, 'a waiting applicant cannot play');
+      ok((await call('PATCH', `/api/registrations/${reg?.id}/status`, { status: 'approved' }, T)).s === 200, 'the quiz player is approved');
+
+      const start = await call('POST', `/api/quizzes/${id}/start`, { player });
+      ok(start.s === 200 && start.j.questions?.length === 2 && !start.t.includes('"answer"') && start.j.seconds_left > 250, 'an approved member gets the questions, not the answers', start.j);
+      ok((await call('POST', `/api/quizzes/${id}/review`, { player })).s === 409, 'answers stay hidden while the quiz is open');
+      const sent = await call('POST', `/api/quizzes/${id}/submit`, { player, answers: [1, 1] });
+      ok(sent.s === 200 && sent.j.score === 1 && sent.j.points === 3, 'the server marks the answers', sent.j);
+      const again = await call('POST', `/api/quizzes/${id}/submit`, { player, answers: [1, 0] });
+      ok(again.j?.score === 1, 'a second try does not change the score', again.j);
+      const pts = await call('GET', '/api/points/admin', undefined, T);
+      const me = pts.j?.people?.find((p) => p.email === email);
+      ok(me?.points === 3 && !me.badges.some((b) => b.id === 'helper'), 'points go to the leaderboard, without the helper badge', me);
+      ok((await call('GET', `/api/quizzes/${id}/results`, undefined, T)).j?.[0]?.score === 1, 'admin sees the results');
+      ok((await call('PUT', `/api/quizzes/${id}`, { ...body, points_each: 5 }, T)).s === 409, 'points cannot change after somebody played');
+      ok((await call('PUT', `/api/quizzes/${id}`, { ...body, closes_at: at(-1000) }, T)).s === 200, 'the dates can still change');
+      const review = await call('POST', `/api/quizzes/${id}/review`, { player });
+      ok(review.s === 200 && review.j.questions[0].answer === 1, 'after closing the player sees the right answers', review.j);
+      ok((await call('DELETE', `/api/quizzes/${id}`, undefined, T)).s === 200 && !(await call('GET', '/api/quizzes')).j.some((q) => q.id === id), 'a deleted quiz disappears');
+      XFF = '';
+    }
   } catch (e) { failed++; console.log('  CRASH', e); }
   srv.kill();
   gw.close();

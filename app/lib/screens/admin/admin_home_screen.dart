@@ -335,6 +335,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         ('Event insights', 'Who signed up, who came, the money', Icons.insights_rounded, '/admin/insights', p.third, false, true),
                         ('Check-in desk', 'Scan or type a ticket code at the entrance', Icons.qr_code_scanner_rounded, '/admin/checkin', p.tech, true, true),
                         ('Contests', 'Hackathons, teams and results', Icons.sports_esports_rounded, '/admin/data/contests', p.tech, true, true),
+                        ('Quizzes', 'Weekly quiz questions and results', Icons.psychology_rounded, '/admin/quizzes', p.tech, true, true),
                         ('Points and badges', 'Give extra points, see the leaderboard', Icons.emoji_events_rounded, '/admin/points', p.accent, true, true),
                         ('Weekly sessions', 'Programming, web and AI sessions shown on Events', Icons.schedule_rounded, '/admin/data/weekly_sessions', p.third, true, true),
                         ('Jobs and internships', 'Post openings, schedule or save as draft', Icons.work_rounded, '/admin/data/jobs', p.third, true, true),

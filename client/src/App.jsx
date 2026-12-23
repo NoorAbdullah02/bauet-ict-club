@@ -30,6 +30,7 @@ const ContactPage = page(() => import('./components/Contact'));
 const ProjectsPage = page(() => import('./components/Projects'));
 const ResourcesPage = page(() => import('./components/Resources'));
 const LeaderboardPage = page(() => import('./components/Leaderboard'));
+const QuizPage = page(() => import('./components/Quiz'));
 const ContestsPage = page(() => import('./components/Contests'));
 const JobsPage = page(() => import('./components/Jobs'));
 const MyCardRoute = page(() => import('./components/MyCardPage'));
@@ -174,6 +175,7 @@ export default function App() {
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="resources" element={<ResourcesPage />} />
           <Route path="leaderboard" element={<LeaderboardPage />} />
+          <Route path="quiz" element={<QuizPage />} />
           <Route path="contests" element={<ContestsPage />} />
           <Route path="jobs" element={<JobsPage />} />
           <Route path="jobs/remote" element={<RemoteJobsPage />} />

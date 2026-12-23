@@ -57,6 +57,7 @@
                 <data android:scheme="https" android:host="bauet-ict-club.onrender.com" android:pathPrefix="/projects" />
                 <data android:scheme="https" android:host="bauet-ict-club.onrender.com" android:pathPrefix="/resources" />
                 <data android:scheme="https" android:host="bauet-ict-club.onrender.com" android:pathPrefix="/leaderboard" />
+                <data android:scheme="https" android:host="bauet-ict-club.onrender.com" android:pathPrefix="/quiz" />
                 <data android:scheme="https" android:host="bauet-ict-club.onrender.com" android:pathPrefix="/my-card" />
                 <data android:scheme="https" android:host="bauet-ict-club.onrender.com" android:pathPrefix="/tickets" />
                 <data android:scheme="https" android:host="bauet-ict-club.onrender.com" android:pathPrefix="/join" />
@@ -79,6 +80,7 @@
                 <data android:scheme="https" android:host="bauetictclub.eu.org" android:pathPrefix="/projects" />
                 <data android:scheme="https" android:host="bauetictclub.eu.org" android:pathPrefix="/resources" />
                 <data android:scheme="https" android:host="bauetictclub.eu.org" android:pathPrefix="/leaderboard" />
+                <data android:scheme="https" android:host="bauetictclub.eu.org" android:pathPrefix="/quiz" />
                 <data android:scheme="https" android:host="bauetictclub.eu.org" android:pathPrefix="/my-card" />
                 <data android:scheme="https" android:host="bauetictclub.eu.org" android:pathPrefix="/tickets" />
                 <data android:scheme="https" android:host="bauetictclub.eu.org" android:pathPrefix="/join" />
@@ -101,6 +103,7 @@
                 <data android:scheme="https" android:host="www.bauetictclub.eu.org" android:pathPrefix="/projects" />
                 <data android:scheme="https" android:host="www.bauetictclub.eu.org" android:pathPrefix="/resources" />
                 <data android:scheme="https" android:host="www.bauetictclub.eu.org" android:pathPrefix="/leaderboard" />
+                <data android:scheme="https" android:host="www.bauetictclub.eu.org" android:pathPrefix="/quiz" />
                 <data android:scheme="https" android:host="www.bauetictclub.eu.org" android:pathPrefix="/my-card" />
                 <data android:scheme="https" android:host="www.bauetictclub.eu.org" android:pathPrefix="/tickets" />
                 <data android:scheme="https" android:host="www.bauetictclub.eu.org" android:pathPrefix="/join" />

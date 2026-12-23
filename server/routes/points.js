@@ -17,7 +17,7 @@ const BADGES = [
   { id: 'regular', name: 'Regular', icon: '⭐', need: (p) => p.events >= 3, hint: 'Come to 3 events' },
   { id: 'star', name: 'Club star', icon: '🏅', need: (p) => p.events >= 5, hint: 'Come to 5 events' },
   { id: 'legend', name: 'Legend', icon: '🏆', need: (p) => p.events >= 10, hint: 'Come to 10 events' },
-  { id: 'helper', name: 'Helper', icon: '🤝', need: (p) => p.bonus > 0, hint: 'Earn bonus points from the team' },
+  { id: 'helper', name: 'Helper', icon: '🤝', need: (p) => p.bonus - (p.quiz || 0) > 0, hint: 'Earn bonus points from the team' },
   { id: 'century', name: 'Century', icon: '💯', need: (p) => p.points >= 100, hint: 'Reach 100 points' },
 ];
 const mask = (name) => {
@@ -29,10 +29,10 @@ const mask = (name) => {
 
 async function table() {
   const att = (await pool.query("SELECT LOWER(email) AS e, MAX(full_name) AS n, COUNT(DISTINCT event_id)::int AS c FROM event_registrations WHERE deleted_at IS NULL AND checked_in_at IS NOT NULL AND email IS NOT NULL AND email <> '' GROUP BY LOWER(email)")).rows;
-  const aw = (await pool.query("SELECT LOWER(email) AS e, MAX(name) AS n, SUM(points)::int AS p FROM point_awards WHERE deleted_at IS NULL GROUP BY LOWER(email)")).rows;
+  const aw = (await pool.query("SELECT LOWER(email) AS e, MAX(name) AS n, SUM(points)::int AS p, SUM(CASE WHEN source = 'quiz' THEN points ELSE 0 END)::int AS quiz FROM point_awards WHERE deleted_at IS NULL GROUP BY LOWER(email)")).rows;
   const by = new Map();
   for (const r of att) by.set(r.e, { email: r.e, name: r.n, events: r.c, bonus: 0 });
-  for (const r of aw) { const x = by.get(r.e) || { email: r.e, name: r.n, events: 0, bonus: 0 }; x.bonus = r.p; if (!x.name) x.name = r.n; by.set(r.e, x); }
+  for (const r of aw) { const x = by.get(r.e) || { email: r.e, name: r.n, events: 0, bonus: 0 }; x.bonus = r.p; x.quiz = r.quiz || 0; if (!x.name) x.name = r.n; by.set(r.e, x); }
   const list = [...by.values()].map((x) => ({ ...x, points: x.events * PER_EVENT + x.bonus })).filter((x) => x.points > 0);
   list.sort((a, b) => b.points - a.points || b.events - a.events || String(a.name).localeCompare(String(b.name)));
   let rank = 0, last = null;

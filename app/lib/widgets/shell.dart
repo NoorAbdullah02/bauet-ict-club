@@ -48,6 +48,7 @@ const _more = [
   _NavItem('/jobs', 'Jobs', Icons.work_outline_rounded, Icons.work_rounded),
   _NavItem('/contests', 'Contests', Icons.sports_esports_outlined,
       Icons.sports_esports_rounded),
+  _NavItem('/quiz', 'Quiz', Icons.psychology_outlined, Icons.psychology_rounded),
   _NavItem('/leaderboard', 'Leaderboard', Icons.leaderboard_outlined,
       Icons.leaderboard_rounded),
   _NavItem(
@@ -211,7 +212,7 @@ class _AppDrawer extends StatelessWidget {
   final bool isAdmin;
 
   static const _groups = <(String, List<String>)>[
-    ('Opportunities', ['/jobs', '/jobs/remote', '/contests', '/leaderboard']),
+    ('Opportunities', ['/jobs', '/jobs/remote', '/contests', '/quiz', '/leaderboard']),
     (
       'The club',
       [

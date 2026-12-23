@@ -201,6 +201,16 @@ async function initDb() {
     )`);
     await client.query('ALTER TABLE point_awards ADD COLUMN IF NOT EXISTS is_demo BOOLEAN DEFAULT false');
     await client.query('CREATE INDEX IF NOT EXISTS idx_point_awards_email ON point_awards (LOWER(email))');
+    await client.query('ALTER TABLE point_awards ADD COLUMN IF NOT EXISTS source TEXT');
+    await client.query(`CREATE TABLE IF NOT EXISTS quizzes (
+      id SERIAL PRIMARY KEY, title TEXT NOT NULL, description TEXT, opens_at TIMESTAMPTZ NOT NULL, closes_at TIMESTAMPTZ NOT NULL,
+      minutes INTEGER NOT NULL, points_each INTEGER NOT NULL, published BOOLEAN NOT NULL DEFAULT FALSE, questions JSONB NOT NULL,
+      created_at TIMESTAMPTZ DEFAULT NOW(), deleted_at TIMESTAMPTZ
+    )`);
+    await client.query(`CREATE TABLE IF NOT EXISTS quiz_attempts (
+      id SERIAL PRIMARY KEY, quiz_id INTEGER NOT NULL, email TEXT NOT NULL, name TEXT, answers JSONB, score INTEGER, total INTEGER NOT NULL,
+      started_at TIMESTAMPTZ NOT NULL, finished_at TIMESTAMPTZ, UNIQUE (quiz_id, email)
+    )`);
     // drafts and scheduled posts
     for (const t of ['events', 'notices', ...features.filter((f) => f.scheduled).map((f) => f.table)]) {
       await client.query(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS publish_at TIMESTAMPTZ`);

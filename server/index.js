@@ -158,6 +158,7 @@ app.use('/api/dataset', require('./routes/dataset'));
 app.use('/api/pay', require('./routes/pay'));
 app.use('/api/card', require('./routes/card'));
 app.use('/api/points', require('./routes/points'));
+app.use('/api/quizzes', require('./routes/quizzes'));
 app.use('/api/contest-teams', require('./routes/contestTeams'));
 app.use('/api/remote-jobs', require('./routes/remoteJobs'));
 app.use('/api/email', require('./routes/email'));
@@ -303,7 +304,7 @@ app.get('/sitemap-events.xml', async (req, res) => {
     res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rows.map((r) => `  <url><loc>${origin(req)}/events/${r.id}</loc></url>`).join('\n')}\n</urlset>\n`);
   } catch { res.status(500).end(); }
 });
-const SITE_PATHS = ['/', '/data', '/my-card', '/about', '/events', '/notices', '/projects', '/resources', '/leaderboard', '/contests', '/jobs', '/jobs/remote', '/team', '/ambassadors', '/gallery', '/achievements', '/faq', '/contact', '/join', '/join/committee', '/join/general', '/join/ambassador', '/app'];
+const SITE_PATHS = ['/', '/data', '/my-card', '/about', '/events', '/notices', '/projects', '/resources', '/leaderboard', '/quiz', '/contests', '/jobs', '/jobs/remote', '/team', '/ambassadors', '/gallery', '/achievements', '/faq', '/contact', '/join', '/join/committee', '/join/general', '/join/ambassador', '/app'];
 const origin = (req) => (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '') || `${req.protocol}://${req.get('host')}`;
 app.get('/sitemap.xml', (req, res) => {
   const base = origin(req);
@@ -322,6 +323,8 @@ app.use('/api/messages', require('./routes/messages'));
 
 if (process.env.NODE_ENV === 'production') {
   app.use('/assets', express.static(path.join(__dirname, '..', 'client', 'dist', 'assets'), { maxAge: '1y', immutable: true }));
+  // a build file that is gone (an old tab after a deploy) must be a plain 404: answering with the page made browsers cache HTML as JavaScript
+  app.use('/assets', (req, res) => res.status(404).type('text/plain').send('Not found'));
   // the page itself is never cached for long (it names the hashed files); the hashed files above are cached for a year
   app.use(express.static(path.join(__dirname, '..', 'client', 'dist'), { maxAge: '1h', setHeaders: (res, file) => { if (file.endsWith('.html') || file.endsWith('sw.js')) res.set('Cache-Control', 'no-cache'); } }));
   // The page head is filled in by the server for shared links, because Facebook and WhatsApp do not run JavaScript.
