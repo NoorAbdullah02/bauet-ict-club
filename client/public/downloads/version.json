@@ -1,6 +1,6 @@
 {
-  "build": 268,
+  "build": 271,
   "min": 0,
   "name": "1.0.1",
-  "notes": "Notifications now pop up properly, also while the app is open."
+  "notes": "The event calendar now shows weekly sessions too, with a Today button."
 }
