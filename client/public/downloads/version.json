@@ -1,6 +1,6 @@
 {
-  "build": 267,
+  "build": 268,
   "min": 0,
   "name": "1.0.1",
-  "notes": "New Ask AI button: the assistant now knows the weekly quiz. The app also opens faster."
+  "notes": "Notifications now pop up properly, also while the app is open."
 }
