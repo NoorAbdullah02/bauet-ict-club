@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Brain, Check, Clock, Loader2, Trophy, X } from 'lucide-react';
+import { Brain, Check, Clock, Loader2, MailCheck, Timer, Trophy, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { api } from '../context/store';
@@ -15,6 +15,45 @@ const why = (e) => e.response?.data?.error || 'Something went wrong. Please try 
 const stored = () => { try { return sessionStorage.getItem(KEY) || ''; } catch { return ''; } };
 const keep = (v) => { try { if (v) sessionStorage.setItem(KEY, v); else sessionStorage.removeItem(KEY); } catch { /* private window */ } };
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/** "6 days", "3 hours", "12 minutes": how long until [iso]. */
+const until = (iso) => {
+  const m = Math.max(1, Math.round((new Date(iso).getTime() - Date.now()) / 60000));
+  const [n, unit] = m >= 2880 ? [Math.round(m / 1440), 'day'] : m >= 120 ? [Math.round(m / 60), 'hour'] : [m, 'minute'];
+  return `${n} ${unit}${n === 1 ? '' : 's'}`;
+};
+
+const STEPS = [[MailCheck, 'Confirm your e-mail', 'A 6-digit code, no password.'], [Timer, 'Beat the clock', 'One try for each quiz.'], [Trophy, 'Climb the board', 'Right answers become points.']];
+
+function HowItWorks() {
+  return (
+    <ol className="mb-6 grid gap-3 sm:grid-cols-3">
+      {STEPS.map(([Icon, title, text], i) => (
+        <motion.li key={title} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 sm:flex-col sm:text-center">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><Icon size={18} /></span>
+          <span><span className="block text-sm font-semibold text-fg">{title}</span><span className="block text-xs text-muted">{text}</span></span>
+        </motion.li>
+      ))}
+    </ol>
+  );
+}
+
+/** The score as a ring that fills up. */
+function ScoreRing({ score, total }) {
+  const r = 52, around = 2 * Math.PI * r;
+  return (
+    <div className="relative mx-auto size-36">
+      <svg viewBox="0 0 120 120" className="size-full -rotate-90" aria-hidden>
+        <circle cx="60" cy="60" r={r} fill="none" strokeWidth="10" className="stroke-accent/15" />
+        <motion.circle cx="60" cy="60" r={r} fill="none" strokeWidth="10" strokeLinecap="round" className="stroke-accent" strokeDasharray={around}
+          initial={{ strokeDashoffset: around }} animate={{ strokeDashoffset: around * (1 - (total ? score / total : 0)) }} transition={{ duration: 1.1, ease: 'easeOut' }} />
+      </svg>
+      <div className="absolute inset-0 grid place-items-center font-display text-4xl text-accent">{score}/{total}</div>
+    </div>
+  );
+}
+
+const praise = (score, total) => (score === total ? 'Perfect score!' : score * 2 >= total ? 'Well done!' : 'Good try. There is another one next week.');
 
 /** Confirm the e-mail with a 6-digit code; no password needed. */
 function SignIn({ onDone }) {
@@ -146,6 +185,7 @@ export default function Quiz() {
 
         {!active && (
           <>
+            <HowItWorks />
             {quizzes === null && <div className="h-48 animate-pulse rounded-3xl bg-alt" />}
             {quizzes === false && <p className="py-10 text-center text-fg2">The quizzes could not load. Please try again.</p>}
             {quizzes && quizzes.length === 0 && <div className="py-12 text-center text-fg2"><Brain size={44} className="mx-auto mb-3 text-muted" /><p>No quiz yet. Check back soon.</p></div>}
@@ -154,9 +194,11 @@ export default function Quiz() {
                 <motion.div key={q.id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className={cn(card, 'flex flex-col gap-4 sm:flex-row sm:items-center', q.state === 'open' && 'border-accent/50')}>
                   <span className={cn('grid size-12 shrink-0 place-items-center rounded-2xl', q.state === 'open' ? 'bg-accent text-[var(--on-accent)]' : 'bg-alt text-muted')}><Brain size={22} /></span>
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-lg text-fg">{q.title}</h3>
+                    <h3 className="flex flex-wrap items-center gap-2 text-lg text-fg">{q.title}
+                      {q.state === 'open' && <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 font-sans text-[11px] font-semibold text-emerald-600"><span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />Live now</span>}
+                    </h3>
                     <p className="text-xs text-muted">{q.count} questions · {q.minutes} min · {q.points_each} points each</p>
-                    <p className="text-xs text-muted">{q.state === 'soon' ? `Opens ${whenLabel(q.opens_at)}` : q.state === 'open' ? `Closes ${whenLabel(q.closes_at)}` : `Closed ${whenLabel(q.closes_at)}`}</p>
+                    <p className="text-xs text-muted">{q.state === 'soon' ? `Opens in ${until(q.opens_at)} · ${whenLabel(q.opens_at)}` : q.state === 'open' ? `Closes in ${until(q.closes_at)} · ${whenLabel(q.closes_at)}` : `Closed ${whenLabel(q.closes_at)}`}</p>
                   </div>
                   {q.state !== 'soon' && <button className={cn(q.state === 'open' ? 'btn-primary' : 'btn-outline', 'justify-center')} disabled={busy === q.id} onClick={() => open(q)}>{busy === q.id && <Loader2 size={15} className="animate-spin" />}{q.state === 'open' ? 'Play' : 'See answers'}</button>}
                 </motion.div>
@@ -169,9 +211,9 @@ export default function Quiz() {
 
         {result && (
           <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className={cn(card, 'text-center')}>
-            <Trophy size={48} className="mx-auto mb-3 text-amber-500" />
-            <div className="font-display text-5xl text-accent">{result.score}/{result.total}</div>
-            <p className="mt-2 text-fg">You earned {result.points} points.</p>
+            <ScoreRing score={result.score} total={result.total} />
+            <p className="mt-4 text-lg font-semibold text-fg">{praise(result.score, result.total)}</p>
+            <p className="mt-1 inline-flex items-center gap-2 rounded-full bg-amber-500/10 px-4 py-1.5 text-sm font-semibold text-fg"><Trophy size={16} className="text-amber-500" />+{result.points} points</p>
             {result.late && <p className="mt-1 text-sm text-red-500">The answers arrived after the time limit, so they did not count.</p>}
             <p className="mt-1 text-sm text-fg2">The right answers open after {whenLabel(result.closes_at)}.</p>
             <div className="mt-5 flex flex-wrap justify-center gap-3">

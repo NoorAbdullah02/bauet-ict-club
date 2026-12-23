@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Medal, Trophy } from 'lucide-react';
 import { api } from '../context/store';
 import { useT } from '../lib/i18n';
+import { Link } from 'react-router-dom';
 import { cn } from '../lib/cn';
 
 const TONE = ['from-amber-400 to-yellow-300 text-amber-950', 'from-slate-300 to-slate-100 text-slate-800', 'from-orange-400 to-amber-300 text-orange-950'];
@@ -20,6 +21,7 @@ export default function Leaderboard() {
           <h2 className="section-title">{t('Leaderboard')}</h2>
           <p className="section-desc">Every event you come to gives {d?.per_event || 10} points and unlocks badges. Your points show on your ticket page.</p>
           <div className="divider" />
+          <Link to="/quiz" className="btn-primary mt-6 inline-flex">Play the weekly quiz</Link>
         </div>
         {d === null && <div className="h-64 animate-pulse rounded-3xl bg-alt" />}
         {d === false && <p className="py-10 text-center text-fg2">The leaderboard could not load. Please try again.</p>}

@@ -18,6 +18,17 @@ String quizWhen(Object? iso) {
   return t.toUtc().add(const Duration(hours: 6)).toIso8601String().substring(0, 16).replaceFirst('T', ' ');
 }
 
+/// "6 days", "3 hours", "12 minutes": how long until [iso].
+String quizUntil(Object? iso, [DateTime? now]) {
+  final t = DateTime.tryParse('$iso');
+  if (t == null) return '';
+  var m = t.difference(now ?? DateTime.now()).inMinutes;
+  if (m < 1) m = 1;
+  final n = m >= 2880 ? (m / 1440).round() : m >= 120 ? (m / 60).round() : m;
+  final unit = m >= 2880 ? 'day' : m >= 120 ? 'hour' : 'minute';
+  return '$n $unit${n == 1 ? '' : 's'}';
+}
+
 /// Weekly quiz: confirm your e-mail with a code, play once, earn leaderboard points.
 class QuizScreen extends StatefulWidget {
   const QuizScreen({super.key});
@@ -186,7 +197,20 @@ class _QuizScreenState extends State<QuizScreen> {
   List<Widget> _list(BuildContext context) {
     final p = context.pal;
     final quizzes = _quizzes;
+    Widget step(IconData icon, String text) => Expanded(
+          child: Column(children: [
+            CircleAvatar(radius: 20, backgroundColor: p.accent.withValues(alpha: 0.12), child: Icon(icon, size: 20, color: p.accent)),
+            const SizedBox(height: 6),
+            Text(text, textAlign: TextAlign.center, style: bodyStyle(context, size: 12, color: p.muted)),
+          ]),
+        );
     return [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        step(Icons.mark_email_read_outlined, 'Confirm your e-mail'),
+        step(Icons.timer_outlined, 'Beat the clock'),
+        step(Icons.emoji_events_outlined, 'Climb the board'),
+      ]),
+      const SizedBox(height: 16),
       if (_player.isEmpty)
         GlassCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -218,11 +242,11 @@ class _QuizScreenState extends State<QuizScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Expanded(child: Text('${q['title']}', style: bodyStyle(context, weight: FontWeight.w700, size: 16))),
-                  Tag(q['state'] == 'open' ? 'Open' : q['state'] == 'soon' ? 'Soon' : 'Closed', color: q['state'] == 'open' ? p.accent : p.muted),
+                  Tag(q['state'] == 'open' ? 'Live now' : q['state'] == 'soon' ? 'Soon' : 'Closed', color: q['state'] == 'open' ? p.accent : p.muted),
                 ]),
                 const SizedBox(height: 6),
                 Text('${q['count']} questions · ${q['minutes']} min · ${q['points_each']} points each', style: bodyStyle(context, size: 12.5, color: p.muted)),
-                Text(q['state'] == 'soon' ? 'Opens ${quizWhen(q['opens_at'])}' : '${q['state'] == 'open' ? 'Closes' : 'Closed'} ${quizWhen(q['closes_at'])}', style: bodyStyle(context, size: 12.5, color: p.muted)),
+                Text(q['state'] == 'soon' ? 'Opens in ${quizUntil(q['opens_at'])}' : q['state'] == 'open' ? 'Closes in ${quizUntil(q['closes_at'])}' : 'Closed ${quizWhen(q['closes_at'])}', style: bodyStyle(context, size: 12.5, color: p.muted)),
                 if (q['state'] != 'soon') ...[
                   const SizedBox(height: 12),
                   q['state'] == 'open'
@@ -284,9 +308,24 @@ class _QuizScreenState extends State<QuizScreen> {
     return [
       GlassCard(
         child: Column(children: [
-          const Icon(Icons.emoji_events_rounded, size: 56, color: Color(0xFFFBBF24)),
-          Text('${r['score']}/${r['total']}', style: displayStyle(context, 48, color: p.accent)),
-          Text('You earned ${r['points']} points.', style: bodyStyle(context)),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: (r['total'] as num? ?? 0) == 0 ? 0 : (r['score'] as num) / (r['total'] as num)),
+            duration: const Duration(milliseconds: 1100),
+            curve: Curves.easeOut,
+            builder: (context, v, _) => SizedBox(
+              width: 140,
+              height: 140,
+              child: Stack(fit: StackFit.expand, children: [
+                CircularProgressIndicator(value: v, strokeWidth: 11, strokeCap: StrokeCap.round, color: p.accent, backgroundColor: p.accent.withValues(alpha: 0.14)),
+                Center(child: Text('${r['score']}/${r['total']}', style: displayStyle(context, 38, color: p.accent))),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(r['score'] == r['total'] ? 'Perfect score!' : (r['score'] as num) * 2 >= (r['total'] as num) ? 'Well done!' : 'Good try. There is another one next week.', textAlign: TextAlign.center, style: bodyStyle(context, weight: FontWeight.w700, size: 17)),
+          const SizedBox(height: 8),
+          Tag('+${r['points']} points', color: const Color(0xFFF59E0B), icon: Icons.emoji_events_rounded),
+          const SizedBox(height: 8),
           if (r['late'] == true) Text('The answers arrived after the time limit, so they did not count.', textAlign: TextAlign.center, style: bodyStyle(context, color: const Color(0xFFEF4444))),
           Text('The right answers open after ${quizWhen(r['closes_at'])}.', textAlign: TextAlign.center, style: bodyStyle(context, size: 12.5, color: p.muted)),
           const SizedBox(height: 14),

@@ -1274,6 +1274,12 @@ const fill = (fields, i) => Object.fromEntries(fields.filter((f) => f.type !== '
 
     ok((await call('GET', '/assets/gone-abc123.js')).s === 404, 'a missing build file is a 404, not the page');
 
+    {
+      const { cleanAddress, webhookBase } = require('../utils/siteAddress');
+      ok(cleanAddress('https://club.example/\nANDROID_CERT_SHA256=AA:BB') === 'https://club.example' && cleanAddress('not an address') === '', 'a second setting pasted into PUBLIC_URL is dropped');
+      ok(webhookBase({ RENDER_EXTERNAL_URL: 'https://a.onrender.com', PUBLIC_URL: 'https://broken.example' }) === 'https://a.onrender.com', 'the Telegram webhook uses the address that always works');
+    }
+
     // ---- weekly quiz ----
     {
       XFF = '10.8.8.8';

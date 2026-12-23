@@ -25,7 +25,10 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 const isProd = process.env.NODE_ENV === 'production';
-const publicSite = (process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
+const { cleanAddress, webhookBase } = require('./utils/siteAddress');
+if (process.env.PUBLIC_URL && cleanAddress(process.env.PUBLIC_URL) !== process.env.PUBLIC_URL.trim().replace(/\/+$/, '')) console.warn('PUBLIC_URL holds more than a web address: check it in the host settings (one setting per box).');
+if (process.env.PUBLIC_URL !== undefined) process.env.PUBLIC_URL = cleanAddress(process.env.PUBLIC_URL);
+const publicSite = process.env.PUBLIC_URL || '';
 const isHttps = /^https:\/\//i.test(publicSite || process.env.RENDER_EXTERNAL_URL || '');
 if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY); // behind Render/Railway/Nginx: real client IP for rate limits
 
@@ -444,8 +447,7 @@ async function start() {
     require('./utils/push').status().then((st) => console.log(`Phone notifications: ${st.enabled ? `ON (Firebase project ${st.project}, ${st.phones} phone${st.phones === 1 ? '' : 's'} registered)` : `OFF (${st.problem})`}`)).catch(() => {});
     const tg = require('./utils/telegram');
     if (tg.configured()) {
-      const siteUrl = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || 'https://bauet-ict-club.onrender.com').replace(/\/+$/, '');
-      const hookUrl = `${siteUrl}/api/telegram/webhook`;
+      const hookUrl = `${webhookBase(process.env)}/api/telegram/webhook`;
       const secret = String(process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
       tg.call('setWebhook', { url: hookUrl, ...(secret ? { secret_token: secret } : {}), allowed_updates: ['message', 'callback_query'] })
         .then((r) => {
