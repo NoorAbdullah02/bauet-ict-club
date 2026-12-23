@@ -62,7 +62,7 @@ function TwoFactorPanel() {
     if (!(await askConfirm({ title: 'Sign out everywhere?', message: 'Every other phone and computer signed in to this account will be signed out. You stay signed in here.', confirmText: 'Sign out others' }))) return;
     run(async () => { const r = await api.post('/auth/logout-all'); if (r.data?.token) localStorage.setItem('bauet-token', r.data.token); }, 'Other devices signed out');
   };
-  const input = (v, set, ph, type = 'text', extra = {}) => <input type={type} value={v} onChange={(e) => set(e.target.value)} placeholder={ph} required className={inputCls} {...extra} />;
+  const input = (v, set, ph, type = 'text', extra = {}) => <input type={type} value={v} onChange={(e) => set(e.target.value)} aria-label={ph} placeholder={ph} required className={inputCls} {...extra} />;
   return (
     <Panel className="self-start space-y-4 p-6 xl:col-start-2">
       <h3 className="flex items-center gap-2 text-xl text-fg"><ShieldCheck size={18} /> Two-step sign-in</h3>
@@ -161,8 +161,8 @@ function PushPanel() {
           )}
           <form onSubmit={sendMsg} className="space-y-3 rounded-2xl border border-line bg-alt/50 p-4">
             <h4 className="flex items-center gap-2 text-sm font-semibold text-fg"><Send size={14} /> Write a message to every phone</h4>
-            <input className={inputCls} maxLength={80} required placeholder="Title (for example: Class moved)" value={msg.title} onChange={(e) => setMsg({ ...msg, title: e.target.value })} />
-            <textarea className={`${inputCls} min-h-20`} maxLength={160} required placeholder="Message (160 characters at most)" value={msg.body} onChange={(e) => setMsg({ ...msg, body: e.target.value })} />
+            <input className={inputCls} maxLength={80} required aria-label="Message title" placeholder="Title (for example: Class moved)" value={msg.title} onChange={(e) => setMsg({ ...msg, title: e.target.value })} />
+            <textarea className={`${inputCls} min-h-20`} maxLength={160} required aria-label="Message text" placeholder="Message (160 characters at most)" value={msg.body} onChange={(e) => setMsg({ ...msg, body: e.target.value })} />
             <label className="block text-xs text-fg2">Opens this page when tapped
               <select className={`${inputCls} mt-1`} value={msg.page} onChange={(e) => setMsg({ ...msg, page: e.target.value })}>
                 {[['/', 'Home'], ['/events', 'Events'], ['/notices', 'Notices'], ['/jobs', 'Jobs'], ['/contests', 'Contests'], ['/projects', 'Projects'], ['/resources', 'Resources'], ['/team', 'Team'], ['/gallery', 'Gallery']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}

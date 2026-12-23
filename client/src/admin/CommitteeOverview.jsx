@@ -173,7 +173,7 @@ export default function CommitteeOverview({ onLaunch, onTransfer, onOpen }) {
             {list.length > 0 && (
               <div className="relative">
                 <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search committees…" className={`${inputCls} !w-48 !rounded-full !py-2 pl-9 text-xs`} />
+                <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search committees" placeholder="Search committees…" className={`${inputCls} !w-48 !rounded-full !py-2 pl-9 text-xs`} />
               </div>
             )}
             <button onClick={onLaunch} className="btn-primary !px-5 !py-2.5 text-xs"><Rocket size={14} /> Launch new committee</button>

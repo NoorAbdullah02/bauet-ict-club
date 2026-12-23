@@ -429,7 +429,7 @@ export default function AdminApplications() {
           ))}
         </div>
         <div className="flex w-full flex-wrap items-center justify-end gap-2">
-          <input type="email" value={mailTo} onChange={(e) => setMailTo(e.target.value)} placeholder="Email to (blank = admin email)" autoComplete="email"
+          <input type="email" value={mailTo} onChange={(e) => setMailTo(e.target.value)} aria-label="Send report to e-mail" placeholder="Email to (blank = admin email)" autoComplete="email"
             className="w-56 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-fg outline-none focus:border-tech" />
           {[['pdf', 'PDF'], ['docx', 'Word']].map(([f, label]) => (
             <button key={f} onClick={() => emailDoc(f, { type: allTypes ? 'all' : type, status, q }, mailTo.trim())} disabled={!rows.length}
@@ -450,12 +450,12 @@ export default function AdminApplications() {
             <Icon size={15} /> {label} <span className="rounded-full bg-black/10 px-2 text-xs">{count(k)}</span>
           </button>
         ))}
-        <Select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-full border border-line bg-surface px-4 py-2 text-sm text-fg2">
+        <Select aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-full border border-line bg-surface px-4 py-2 text-sm text-fg2">
           <option value="all">All status</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option>
         </Select>
         <div className="relative min-w-48 flex-1">
           <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, email, ID"
+          <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search applications" placeholder="Search name, email, ID"
             className="w-full rounded-full border border-line bg-surface py-2 pl-9 pr-4 text-sm text-fg outline-none focus:border-tech" />
         </div>
         <div className="flex gap-1 rounded-full bg-alt p-1">

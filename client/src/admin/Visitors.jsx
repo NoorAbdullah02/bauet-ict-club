@@ -158,7 +158,7 @@ export default function Visitors() {
           <div><h3 className="text-lg text-fg">Visitor IP addresses</h3><p className="text-xs text-muted">{list ? `${list.count} visitors in the last ${days} days` : 'Loading…'} · stored for {180} days, then deleted</p></div>
           <div className="flex flex-wrap items-center gap-2">
             {[1, 7, 30, 90].map((d) => <button key={d} onClick={() => setDays(d)} className={cn('rounded-full border px-3.5 py-1.5 text-xs transition', days === d ? 'border-accent bg-accent text-white' : 'border-line text-fg2 hover:border-accent')}>{d === 1 ? 'Today' : `${d} days`}</button>)}
-            <div className="relative"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="IP or page" className={`${inputCls} !w-40 !rounded-full !py-1.5 pl-8 text-xs`} /></div>
+            <div className="relative"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search by IP or page" placeholder="IP or page" className={`${inputCls} !w-40 !rounded-full !py-1.5 pl-8 text-xs`} /></div>
           </div>
         </div>
         <div className="overflow-x-auto">

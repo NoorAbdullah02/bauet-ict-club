@@ -61,7 +61,7 @@ export default function Downloads() {
         {rows?.length > 0 && (
           <div className="relative">
             <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search exports…" className={`${inputCls} !w-48 !rounded-full !py-2 pl-9 text-xs`} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search exports" placeholder="Search exports…" className={`${inputCls} !w-48 !rounded-full !py-2 pl-9 text-xs`} />
           </div>
         )}
         {user?.role === 'superadmin' && (

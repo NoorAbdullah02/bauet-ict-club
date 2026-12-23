@@ -101,8 +101,8 @@ export default function MyCardPage() {
             {!otpSent ? (
               <form onSubmit={requestOtp} className="space-y-3">
                 <div>
-                  <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-fg2">Registered Email</label>
-                  <input
+                  <label htmlFor="card-email" className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-fg2">Registered Email</label>
+                  <input id="card-email"
                     className={inp}
                     type="email"
                     required
@@ -123,8 +123,8 @@ export default function MyCardPage() {
                   We sent a 6-digit code to <b>{maskedMail}</b>
                 </div>
                 <div>
-                  <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-fg2">Enter 6-Digit Code</label>
-                  <input
+                  <label htmlFor="card-code" className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-fg2">Enter 6-Digit Code</label>
+                  <input id="card-code" inputMode="numeric" autoComplete="one-time-code"
                     className={`${inp} text-center font-mono text-lg tracking-[0.25em] font-bold`}
                     type="text"
                     required

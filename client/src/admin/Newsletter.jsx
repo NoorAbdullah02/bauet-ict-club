@@ -39,7 +39,7 @@ export default function Newsletter() {
         <label className="block"><span className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.14em] text-fg2">Message</span>
           <textarea className={`${inputCls} min-h-48 resize-y`} value={message} maxLength={8000} onChange={(e) => setMessage(e.target.value)} placeholder="Write plain text. A blank line starts a new paragraph. An unsubscribe link is added automatically." /></label>
         <div className="flex flex-wrap items-center gap-3">
-          <input type="email" className={`${inputCls} !w-64`} value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="your@email (for a test)" />
+          <input type="email" className={`${inputCls} !w-64`} value={testTo} onChange={(e) => setTestTo(e.target.value)} aria-label="Test e-mail address" placeholder="your@email (for a test)" />
           <button disabled={busy || !testTo || subject.length < 3 || message.length < 10} onClick={() => send(true)} className="btn-outline !px-4 !py-2.5 text-xs disabled:opacity-50">Send test</button>
           <button disabled={busy || !subs || subject.length < 3 || message.length < 10} onClick={() => send(false)} className="btn-primary !px-5 !py-2.5 text-xs disabled:opacity-50">
             {busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} <Users size={14} /> Send to all
