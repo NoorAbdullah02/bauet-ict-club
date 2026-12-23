@@ -1,6 +1,6 @@
 {
-  "build": 264,
+  "build": 267,
   "min": 0,
   "name": "1.0.1",
-  "notes": "Weekly quiz: play, earn points and climb the leaderboard. Admins can write and manage quizzes."
+  "notes": "New Ask AI button: the assistant now knows the weekly quiz. The app also opens faster."
 }
