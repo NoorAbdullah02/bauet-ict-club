@@ -30,15 +30,15 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     final router = GoRouter.of(context);
     final hasCached = state.events.isNotEmpty || state.members.isNotEmpty;
     final loadFuture = state.ensureLoaded();
-    // Navigate immediately once content is ready (brief 550ms brand beat; max 900ms wait on cold/slow links)
+    // Navigate immediately once content is ready (brief 250ms brand beat; max 700ms wait on cold/slow links)
     if (hasCached) {
-      _timer = Timer(const Duration(milliseconds: 550), () {
+      _timer = Timer(const Duration(milliseconds: 250), () {
         if (mounted) router.go('/home');
       });
     } else {
       Future.any([
-        Future.wait([loadFuture, Future<void>.delayed(const Duration(milliseconds: 550))]),
-        Future<void>.delayed(const Duration(milliseconds: 950)),
+        Future.wait([loadFuture, Future<void>.delayed(const Duration(milliseconds: 250))]),
+        Future<void>.delayed(const Duration(milliseconds: 700)),
       ]).then((_) {
         if (mounted) router.go('/home');
       });
