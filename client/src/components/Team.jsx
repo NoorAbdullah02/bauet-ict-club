@@ -6,6 +6,7 @@ import { Users, Shield, Star, Crown, Award, ChevronRight, IdCard, GraduationCap,
 import { Facebook, Github, Linkedin } from '../lib/brandIcons';
 import { useInView } from 'react-intersection-observer';
 import useStore from '../context/store';
+import EmptyState from './EmptyState';
 
 const DEPT_FULL = {
   ICE: 'Information & Communication Engineering',
@@ -462,9 +463,10 @@ export default function Team() {
 
             {/* the chosen committee has nobody yet: say that plainly, under its own name */}
             {totalPeople === 0 && (
-              <p style={{ textAlign: 'center', margin: '6px auto 34px', maxWidth: 520, color: 'var(--fg-muted)', fontSize: 13.5, lineHeight: 1.6 }}>
-                The <b style={{ color: 'var(--fg)' }}>{committee.label}</b> committee has not been announced yet — the team appears here as soon as the first people are added.
-              </p>
+              <EmptyState icon={Users} title={`${committee.label} committee is coming soon`} hint="The team appears here as soon as the first people are announced. Want to be part of the club?" className="mb-10">
+                <Link to="/join" className="btn-primary !px-5 !py-2.5 text-xs">Join the club</Link>
+                <Link to="/contact" className="btn-outline !px-5 !py-2.5 text-xs">Contact us</Link>
+              </EmptyState>
             )}
 
             {/* a brand-new committee: say so instead of leaving a bare page */}

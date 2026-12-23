@@ -122,6 +122,7 @@ export default function Events() {
           </motion.div>
         )}
 
+        {events.length > 0 && <>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'center', alignItems: 'center', marginBottom: 20 }}>
           <div role="tablist" aria-label="Which events" style={{ display: 'inline-flex', padding: 4, borderRadius: 999, background: 'var(--bg-alt)', border: '1px solid var(--border)' }}>
             {[['upcoming', `Upcoming (${upcomingN})`], ['past', `Past events (${pastN})`], ['all', 'All']].map(([k, l]) => (
@@ -161,10 +162,16 @@ export default function Events() {
             </button>
           ))}
         </motion.div>
+        </>}
 
         {view === 'calendar' ? <EventCalendar events={calEvents} /> : <>
         {sorted.length === 0 && (
-          <EmptyState icon={Calendar} title={events.length ? 'No events match' : 'No events yet'} hint={events.length ? 'Try another filter or search word.' : 'New workshops, contests and seminars are announced here. Check back soon.'} className="my-10" />
+          <EmptyState icon={Calendar} title={events.length ? 'No events match' : 'No events yet'} hint={events.length ? 'Try another filter or search word.' : 'New workshops, contests and seminars are announced here. Until then, try the weekly quiz.'} className="my-10">
+            {events.length === 0 && <>
+              <RouterLink to="/quiz" className="btn-primary !px-5 !py-2.5 text-xs">Weekly quiz</RouterLink>
+              <RouterLink to="/app" className="btn-outline !px-5 !py-2.5 text-xs">Get the app for alerts</RouterLink>
+            </>}
+          </EmptyState>
         )}
 
         {groups.map((g) => (
