@@ -22,13 +22,15 @@ class _ChatScreenState extends State<ChatScreen> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   final List<ChatMessage> _messages = [
-    ChatMessage('assistant', 'Hi! I am the BAUET ICT Club assistant. Ask me about events, joining, the committee or anything about the club.'),
+    ChatMessage('assistant', 'Hi! I am the BAUET ICT Club assistant. Ask me about events, the weekly quiz, joining or the committee. I answer from the club\'s live data.'),
   ];
   bool _typing = false;
 
   static const _suggestions = [
     'How do I join the club?',
     'What events are coming up?',
+    'Is there a quiz now?',
+    'What are the latest notices?',
     'Who is in the committee?',
     'What do you teach?',
   ];
@@ -108,7 +110,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     Row(children: [
                       Container(width: 7, height: 7, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF34D399))),
                       const SizedBox(width: 6),
-                      Text('ONLINE', style: monoStyle(context, size: 9.5)),
+                      Text('LIVE CLUB DATA', style: monoStyle(context, size: 9.5)),
                     ]),
                   ]),
                 ),
@@ -182,6 +184,16 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 }
 
+/// The assistant marks key names as **bold**; show them bold instead of showing the stars.
+List<TextSpan> boldSpans(String text) {
+  final parts = text.split('**');
+  if (parts.length.isEven) return [TextSpan(text: text)]; // a lone pair of stars is just text
+  return [
+    for (var i = 0; i < parts.length; i++)
+      TextSpan(text: parts[i], style: i.isOdd ? const TextStyle(fontWeight: FontWeight.w800) : null),
+  ];
+}
+
 class _Bubble extends StatelessWidget {
   const _Bubble({required this.message});
   final ChatMessage message;
@@ -221,7 +233,10 @@ class _Bubble extends StatelessWidget {
                   color: user ? null : p.surface,
                   border: user ? null : Border.all(color: p.line),
                 ),
-                child: SelectableText(message.content, style: bodyStyle(context, color: user ? Colors.white : p.fg, size: 14.5)),
+                child: SelectableText.rich(
+                  TextSpan(children: boldSpans(message.content)),
+                  style: bodyStyle(context, color: user ? Colors.white : p.fg, size: 14.5),
+                ),
             ),
           ),
         ],

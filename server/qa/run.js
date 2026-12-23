@@ -181,6 +181,8 @@ const fill = (fields, i) => Object.fromEntries(fields.filter((f) => f.type !== '
       const ach = await call('POST', '/api/achievements', { title: 'Zorbaglot Gold Medal', description: 'First place at the national round' }, T);
       ok(ach.s === 201 || ach.s === 200, 'achievement create', ach.j);
       ok(/Zorbaglot Gold/.test(await ask('what has the club achieved?')), 'assistant: a new achievement is known at once');
+      await call('POST', '/api/quizzes', { title: 'Zorbaglot Quiz Night', minutes: 5, points_each: 1, opens_at: new Date(Date.now() - 60000).toISOString(), closes_at: new Date(Date.now() + 3600000).toISOString(), published: true, questions: [{ q: 'Two plus two?', options: ['4', '5'], answer: 0 }] }, T);
+      { const r = await ask('is there a quiz?'); ok(/Zorbaglot Quiz Night/.test(r) && !/Two plus two/.test(r), 'assistant: a new quiz is known at once, without its questions', r.slice(0, 160)); }
       ok(/gallery/i.test(await ask('show me the gallery')), 'assistant: the photo gallery is known');
       // the lookup tools the model can call read the real database, are admin-only and refuse anything not on the list
       ok((await call('POST', '/api/chat/tool', { name: 'club_counts' })).s === 401, 'assistant tools need an admin login');

@@ -28,6 +28,8 @@ async function load() {
   const contests = await safe("SELECT title, prize, start_date, deadline, status FROM contests WHERE deleted_at IS NULL AND status = 'open' ORDER BY created_at DESC LIMIT 6");
   const jobs = await safe("SELECT title, company, kind, work_mode, deadline FROM jobs WHERE deleted_at IS NULL AND (publish_at IS NULL OR publish_at <= NOW()) AND NOT COALESCE(is_draft, false) AND (deadline IS NULL OR deadline >= CURRENT_DATE) ORDER BY created_at DESC LIMIT 6");
   const resources = await safe("SELECT title, category, kind FROM resources WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 8");
+  // quiz titles and times only: questions and answers never go near the assistant
+  const quizzes = await safe('SELECT title, opens_at, closes_at FROM quizzes WHERE deleted_at IS NULL AND published = TRUE AND closes_at > NOW() ORDER BY opens_at ASC LIMIT 4');
   const sponsors = await safe('SELECT name, tier FROM sponsors WHERE deleted_at IS NULL ORDER BY sort_order ASC LIMIT 12');
   const members = await safe("SELECT name, position, department, committee_session FROM members WHERE deleted_at IS NULL AND committee_session IS NOT NULL AND position NOT ILIKE '%ambassador%'");
   // the rest of the public site: weekly sessions, what members achieved, the photo gallery, what people say, points and sizes
@@ -59,9 +61,12 @@ async function load() {
   const leaders = members.filter((m) => m.committee_session === current && positionRank(m.position) <= 10)
     .sort((a, b) => positionRank(a.position) - positionRank(b.position)).slice(0, 12);
 
-  cache = { at: Date.now(), data: { site: site || {}, events, notices, faqs, projects, sponsors, advisors, contests, jobs, resources, current, leaders, weeklySessions, achievements, gallery, testimonials, leadersByPoints, stats: { members: people?.members || 0, events: eventCount?.events || 0 }, pastEvents } };
+  cache = { at: Date.now(), data: { site: site || {}, quizzes, events, notices, faqs, projects, sponsors, advisors, contests, jobs, resources, current, leaders, weeklySessions, achievements, gallery, testimonials, leadersByPoints, stats: { members: people?.members || 0, events: eventCount?.events || 0 }, pastEvents } };
   return cache.data;
 }
+
+const when = (v) => new Date(v).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true });
+const quizLine = (q) => (new Date(q.opens_at) <= new Date() ? `${q.title}: live now, closes ${when(q.closes_at)}` : `${q.title}: opens ${when(q.opens_at)}`);
 
 /** Plain-text block put in front of the model. */
 function asPrompt(k) {
@@ -70,6 +75,8 @@ function asPrompt(k) {
   if (s.aboutText) lines.push(`About: ${s.aboutText}`);
   if (s.mission) lines.push(`Mission: ${s.mission}`);
   if (s.vision) lines.push(`Vision: ${s.vision}`);
+  lines.push(`Contact: email ${s.socialLinks?.email || 'ictclubbauet@gmail.com'}, phone ${s.socialLinks?.phone || '01748-269350'}`);
+  lines.push(k.quizzes?.length ? `Weekly quiz (/quiz page, approved members play with their e-mail code):\n${k.quizzes.map((q) => `- ${quizLine(q)}`).join('\n')}` : 'Weekly quiz: there is a /quiz page for approved members; no quiz is open or scheduled right now.');
   if (k.current && k.leaders.length) lines.push(`Current committee (${k.current}): ${k.leaders.map((m) => `${m.name} (${m.position})`).join('; ')}`);
   if (k.events.length) lines.push(`Upcoming events:\n${k.events.map((e) => `- ${e.title}, ${d10(e.date)}${e.time ? ` at ${require('./format').formalTime(e.time)}` : ''}${e.location ? `, ${e.location}` : ''}${e.description ? `. ${String(e.description).slice(0, 160)}` : ''}`).join('\n')}`);
   else lines.push('Upcoming events: none announced right now.');
@@ -101,6 +108,9 @@ function localAnswer(question, k) {
   const contact = `You can reach the club at **${k.site?.socialLinks?.email || 'ictclubbauet@gmail.com'}** or **${k.site?.socialLinks?.phone || '01748-269350'}**.`;
   // plain questions about the club itself, answered without any AI key
   if (/(contact|phone|number|call|mail|e-mail|reach|যোগাযোগ|ফোন|নম্বর|ইমেইল)/.test(lower)) return contact;
+  if (/(quiz|কুইজ)/.test(lower)) {
+    return k.quizzes?.length ? `Weekly quiz:\n${k.quizzes.map((q) => `- **${quizLine(q)}**`).join('\n')}\nPlay on the /quiz page.` : 'No quiz is open right now. New ones appear on the /quiz page.';
+  }
   if (/(join|member|apply|registration form|become|how.*(register|sign ?up)|সদস্য|যোগ দ|আবেদন)/.test(lower) && !/event|workshop/.test(lower)) return 'To join, open the **Join** page and choose General member, Committee or Department Ambassador. Fill in the form; we e-mail you when it is reviewed. Approved members get a member card under **My member card**.';
   if (/(job|internship|career|hire|চাকরি|ইন্টার্ন)/.test(lower)) {
     return k.jobs?.length ? `Open jobs and internships:\n${k.jobs.slice(0, 5).map((j) => `- **${j.title}**${j.company ? ` at ${j.company}` : ''}${j.deadline ? `, apply by ${d10(j.deadline)}` : ''}`).join('\n')}\nSee the **Jobs** page for all of them, and **Remote jobs** for remote work from around the world.`

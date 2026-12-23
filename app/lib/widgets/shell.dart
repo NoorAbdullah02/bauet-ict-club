@@ -135,13 +135,23 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 tooltip: tr('Search'),
                 onPressed: () => context.push('/search'),
                 icon: const Icon(Icons.search_rounded)),
-            IconButton(
-              tooltip: tr('Chat with us'),
-              onPressed: () {
-                HapticFeedback.lightImpact();
-                context.push('/chat');
-              },
-              icon: ChatFace(size: 26, bubble: p.accent, face: p.bg),
+            // a labelled pill, so the assistant is easy to find
+            Tooltip(
+              message: tr('Chat with us'),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: ActionChip(
+                  avatar: ChatFace(size: 20, bubble: p.accent, face: p.bg),
+                  label: Text('AI', style: bodyStyle(context, size: 13, weight: FontWeight.w800)),
+                  side: BorderSide(color: p.accent, width: 1.4),
+                  shape: const StadiumBorder(),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    context.push('/chat');
+                  },
+                ),
+              ),
             ),
             IconButton(
               tooltip: state.themeMode == ThemeMode.system
