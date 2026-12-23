@@ -106,9 +106,8 @@ router.post('/unlink', authMiddleware, async (req, res) => {
 });
 
 router.post('/webhook', async (req, res) => {
-  // an optional shared secret (TELEGRAM_WEBHOOK_SECRET) stops strangers from posting fake updates
-  const secret = String(process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
-  if (secret && req.get('x-telegram-bot-api-secret-token') !== secret) return res.status(401).json({ error: 'Unauthorized' });
+  // only Telegram knows the secret we registered, so nobody else can post a fake command or approval
+  if (!telegram.configured() || req.get('x-telegram-bot-api-secret-token') !== telegram.webhookSecret()) return res.status(401).json({ error: 'Unauthorized' });
   res.status(200).json({ ok: true }); // Telegram expects quick 200 OK
 
   const update = req.body || {};
@@ -233,7 +232,7 @@ router.post('/webhook', async (req, res) => {
   }
   const rawCmd = rawText.split(/\s+/)[0].toLowerCase();
   const cmdBase = rawCmd.split('@')[0];
-  const command = cmdBase.startsWith('/') ? cmdBase : (['start', 'help', 'stats', 'pending', 'find', 'events', 'backup'].includes(cmdBase) ? `/${cmdBase}` : rawCmd);
+  const command = cmdBase.startsWith('/') ? cmdBase : (['start', 'help', 'stats', 'pending', 'find', 'events', 'quiz', 'leaderboard', 'backup'].includes(cmdBase) ? `/${cmdBase}` : rawCmd);
   const query = rawText.slice(rawCmd.length).trim();
 
   // /start or /help
@@ -245,6 +244,8 @@ router.post('/webhook', async (req, res) => {
 ⏳ <b>/pending</b> — Review pending membership applications
 🔍 <b>/find</b> <i>&lt;id or name&gt;</i> — Search member card or application
 📅 <b>/events</b> — Upcoming club events summary
+🧠 <b>/quiz</b> — Recent quizzes and how many played
+🏆 <b>/leaderboard</b> — Top five members by points
 💾 <b>/backup</b> — Instant database backup sent to this chat
 🔗 <b>/link</b> <i>&lt;code&gt;</i> — Get this chat every alert (code from Admin → Settings → Telegram)
 🔕 <b>/unlink</b> — Stop the alerts in this chat
@@ -410,6 +411,35 @@ router.post('/webhook', async (req, res) => {
       await replyTelegram(chatId, evText.trim());
     } catch (err) {
       await replyTelegram(chatId, `⚠️ Could not fetch events: ${esc(err.message)}`);
+    }
+    return;
+  }
+
+  // /quiz
+  if (command === '/quiz') {
+    try {
+      const { rows } = await pool.query('SELECT id, title, opens_at, closes_at, published FROM quizzes WHERE deleted_at IS NULL ORDER BY opens_at DESC LIMIT 5');
+      const counts = (await pool.query('SELECT quiz_id, COUNT(*)::int AS n FROM quiz_attempts GROUP BY quiz_id')).rows;
+      const now = new Date();
+      const lines = rows.map((q) => {
+        const state = !q.published ? 'draft' : now < new Date(q.opens_at) ? 'scheduled' : now < new Date(q.closes_at) ? 'live now' : 'closed';
+        return `• <b>${esc(q.title)}</b> — ${state}, ${counts.find((c) => c.quiz_id === q.id)?.n || 0} played`;
+      });
+      await replyTelegram(chatId, lines.length ? `🧠 <b>Quizzes</b>\n\n${lines.join('\n')}` : '🧠 No quiz yet. Make one in the admin panel.', [[{ text: '✍️ Manage quizzes', url: `${baseSiteUrl()}/admin/quizzes` }]]);
+    } catch (err) {
+      await replyTelegram(chatId, `⚠️ Could not fetch quizzes: ${esc(err.message)}`);
+    }
+    return;
+  }
+
+  // /leaderboard
+  if (command === '/leaderboard') {
+    try {
+      const top = (await require('./points').table()).slice(0, 5);
+      const lines = top.map((p) => `${['🥇', '🥈', '🥉'][p.rank - 1] || `${p.rank}.`} ${esc(p.name || p.email)} — <b>${p.points}</b>`);
+      await replyTelegram(chatId, lines.length ? `🏆 <b>Top members</b>\n\n${lines.join('\n')}` : '🏆 Nobody has points yet.');
+    } catch (err) {
+      await replyTelegram(chatId, `⚠️ Could not fetch the leaderboard: ${esc(err.message)}`);
     }
     return;
   }

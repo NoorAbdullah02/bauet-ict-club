@@ -9,6 +9,9 @@ const pool = require('../config/db');
 const base = () => String(process.env.TELEGRAM_API_BASE || 'https://api.telegram.org').replace(/\/+$/, '');
 const token = () => String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
 const configured = () => !!token();
+/** Proof that a webhook update really comes from Telegram. Made from the bot token when none is set, so it is never open. */
+const webhookSecret = () => String(process.env.TELEGRAM_WEBHOOK_SECRET || '').trim()
+  || require('crypto').createHmac('sha256', token()).update('telegram-webhook').digest('hex');
 const url = (method) => `${base()}/bot${token()}/${method}`;
 
 const split = (v) => String(v || '').split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean);
@@ -81,6 +84,6 @@ async function sendAll(text, inlineKeyboard = null, list = null) {
 }
 
 module.exports = {
-  base, token, configured, url, call, sendMessage, sendAll,
+  base, token, webhookSecret, configured, url, call, sendMessage, sendAll,
   envChatIds, mainChatId, linkedChats, recipients, isAllowed,
 };

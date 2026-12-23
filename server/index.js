@@ -448,8 +448,7 @@ async function start() {
     const tg = require('./utils/telegram');
     if (tg.configured()) {
       const hookUrl = `${webhookBase(process.env)}/api/telegram/webhook`;
-      const secret = String(process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
-      tg.call('setWebhook', { url: hookUrl, ...(secret ? { secret_token: secret } : {}), allowed_updates: ['message', 'callback_query'] })
+      tg.call('setWebhook', { url: hookUrl, secret_token: tg.webhookSecret(), allowed_updates: ['message', 'callback_query'] })
         .then((r) => {
           if (r.ok) console.log(`Telegram Bot webhook: ACTIVE (${hookUrl})`);
           else console.warn('Telegram Bot setWebhook rejected:', r.body?.description || r.status);
@@ -460,6 +459,8 @@ async function start() {
           { command: 'stats', description: '📊 লাইভ মেম্বার ও ভিজিটর পরিসংখ্যান' },
           { command: 'pending', description: '⏳ পেন্ডিং আবেদন যাচাই ও অনুমোদন' },
           { command: 'events', description: '📅 আসন্ন ক্লাব ইভেন্ট তালিকা' },
+          { command: 'quiz', description: '🧠 কুইজ ও কতজন খেলেছে' },
+          { command: 'leaderboard', description: '🏆 সেরা পাঁচ সদস্য' },
           { command: 'find', description: '🔍 স্টুডেন্ট আইডি বা নাম সার্চ' },
           { command: 'backup', description: '💾 ডাটাবেজ ব্যাকআপ ফাইল ডাউনলোড' },
           { command: 'link', description: '🔗 কোড দিয়ে এই চ্যাটে অ্যালার্ট চালু করুন' },

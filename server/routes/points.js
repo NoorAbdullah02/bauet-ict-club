@@ -114,4 +114,5 @@ router.delete('/award/:id', authMiddleware, async (req, res) => {
   } catch (e) { fail(res, e); }
 });
 
+router.table = table; // the Telegram bot lists the same ranking
 module.exports = router;

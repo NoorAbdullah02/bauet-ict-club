@@ -7,8 +7,10 @@ const B = `http://127.0.0.1:${PORT}`;
 const feedHits = { remotive: 0, remoteok: 0 };
 let pass = 0, failed = 0, XFF = ''; // XFF: pretend to be another visitor so the 8-wrong-attempts-per-IP guard does not block later checks
 const ok = (c, name, extra) => { if (c) pass++; else { failed++; console.log(`  FAIL  ${name}`, extra === undefined ? '' : JSON.stringify(extra)); } };
-const call = async (method, url, body, token, raw) => {
-  const r = await fetch(B + url, { method, headers: { ...(XFF ? { 'x-forwarded-for': XFF } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: raw ?? (body !== undefined ? JSON.stringify(body) : undefined) });
+// the secret the server registers with Telegram for this suite's bot token
+const HOOK = require('crypto').createHmac('sha256', 'qa-bot-token').update('telegram-webhook').digest('hex');
+const call = async (method, url, body, token, raw, noSecret) => {
+  const r = await fetch(B + url, { method, headers: { ...(url === '/api/telegram/webhook' && !noSecret ? { 'x-telegram-bot-api-secret-token': HOOK } : {}), ...(XFF ? { 'x-forwarded-for': XFF } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: raw ?? (body !== undefined ? JSON.stringify(body) : undefined) });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* not json */ }
   return { s: r.status, j: json, t: text };
 };
@@ -850,6 +852,13 @@ const fill = (fields, i) => Object.fromEntries(fields.filter((f) => f.type !== '
       await call('POST', '/api/telegram/webhook', { message: { chat: { id: 777000111 }, text: '/stats', from: { username: 'qa_editor' } } });
       const statsMsg = await until(() => tgSent.find((m) => m.chat_id === '777000111' && /Live Pulse/.test(m.text)));
       ok(!!statsMsg, 'a linked admin can ask the bot for the live stats', statsMsg ? undefined : tgSent.filter((m) => m.chat_id === '777000111').slice(-3));
+      ok((await call('POST', '/api/telegram/webhook', { message: { chat: { id: 777000111 }, text: '/stats' } }, undefined, undefined, true)).s === 401, 'a webhook update without the secret is refused');
+      for (const text of ['/quiz', '/leaderboard']) {
+        const n = tgSent.length;
+        await call('POST', '/api/telegram/webhook', { message: { chat: { id: 777000111 }, text } });
+        for (let i = 0; i < 25 && tgSent.length === n; i++) await new Promise((r) => setTimeout(r, 100));
+        ok(/Quiz|quiz|Top members|Nobody has points/.test(tgSent[n]?.text || ''), `the bot answers ${text}`, tgSent[n]?.text);
+      }
       await call('POST', '/api/telegram/webhook', { message: { chat: { id: 999000111 }, text: '/stats', from: { username: 'stranger' } } });
       const stranger = await until(() => tgSent.find((m) => m.chat_id === '999000111'));
       ok(!!stranger && /not linked yet/.test(stranger.text) && !/Live Pulse/.test(stranger.text), 'a stranger chat gets no data, only linking instructions');
