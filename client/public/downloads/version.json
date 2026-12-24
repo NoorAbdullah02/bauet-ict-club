@@ -1,6 +1,6 @@
 {
-  "build": 271,
+  "build": 272,
   "min": 0,
   "name": "1.0.1",
-  "notes": "The event calendar now shows weekly sessions too, with a Today button."
+  "notes": "The home page now shows only the club's own photos; placeholder pictures and videos are gone."
 }
