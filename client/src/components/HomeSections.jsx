@@ -57,7 +57,7 @@ export default function HomeSections() {
             <div className="section-tag !mb-4">{settings?.homeIntroTag || 'the club, in code'}</div>
             <h2 className="text-[clamp(2.2rem,5vw,3.6rem)] leading-[1.02] text-fg">{settings?.homeIntroTitle || <>Born in the terminal. <span className="bg-clip-text text-transparent grad-anim" style={{ backgroundImage: 'var(--grad-text)' }}>Built for builders.</span></>}</h2>
             <p className="mt-5 max-w-md text-base leading-8 text-fg2">{settings?.homeIntroText || <>We write code, break things, ship projects and win contests together. If you think in <code className="rounded bg-accent/10 px-1.5 py-0.5 font-mono text-[0.85em] text-accent">for</code> loops and late-night commits — you belong here.</>}</p>
-            <div className="prompt-line mt-6"><b>$</b> git log --oneline | head -3<br /><span className="text-tech">a1f9c2d</span> won national hackathon 2025<br /><span className="text-tech">7be03aa</span> 100+ open-source contributions<br /><span className="text-tech">3c8d41e</span> best university tech club award</div>
+            <div className="prompt-line mt-6"><b>$</b> ls ~/club<br /><span className="text-tech">workshops/</span> <span className="text-tech">contests/</span> <span className="text-tech">projects/</span> <span className="text-tech">weekly-quiz/</span></div>
           </div>
           <CodeWindow />
         </div>

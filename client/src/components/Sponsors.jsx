@@ -5,29 +5,11 @@ import { thumb } from '../lib/img';
 import useStore from '../context/store';
 import { useT } from '../lib/i18n';
 
-// Sample partner placeholder cards used to welcome potential sponsors & partners
-const FEATURED_PARTNERS = [
-  {
-    id: 'p1',
-    name: 'BAUET Innovation Center',
-    tier: 'Institutional Partner',
-    logo_url: '/logos/bauet.png',
-    website: 'https://bauet.ac.bd',
-  },
-  {
-    id: 'p2',
-    name: 'Tech Community Bangladesh',
-    tier: 'Community Partner',
-    logo_url: null,
-    website: null,
-  },
-];
-
 export default function Sponsors() {
   const t = useT();
   const sponsors = useStore(useShallow((s) => s.sponsors)) || [];
 
-  const list = sponsors.length > 0 ? sponsors : FEATURED_PARTNERS;
+  const empty = sponsors.length === 0; // no made-up partners: just the invitation
 
   return (
     <section className="section relative overflow-hidden !py-16">
@@ -35,17 +17,17 @@ export default function Sponsors() {
       <div className="pointer-events-none absolute left-1/2 top-1/2 -z-10 size-[32rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-tech/10 blur-[130px]" />
 
       <div className="container">
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-6 border-b border-line pb-8">
+        <div className={`flex flex-wrap items-end justify-between gap-6 ${empty ? '' : 'mb-10 border-b border-line pb-8'}`}>
           <div>
             <div className="section-tag !mb-2.5 inline-flex items-center gap-1.5 text-tech">
               <Handshake size={14} className="text-tech" />
               {t('Partnerships & Collaborations')}
             </div>
             <h2 className="text-[clamp(1.8rem,3.8vw,2.6rem)] font-bold tracking-tight text-fg">
-              Powered by <span className="bg-clip-text text-transparent grad-anim" style={{ backgroundImage: 'var(--grad-text)' }}>Visionary Partners</span>
+              {empty ? 'Become our ' : 'Powered by our '}<span className="bg-clip-text text-transparent grad-anim" style={{ backgroundImage: 'var(--grad-text)' }}>{empty ? 'partner' : 'Partners'}</span>
             </h2>
             <p className="mt-2 max-w-xl text-sm text-fg2">
-              We collaborate with forward-thinking tech enterprises, university research labs, and startup incubators.
+              {empty ? 'Support student workshops, contests and projects at BAUET. Write to us.' : 'Organisations that support the club.'}
             </p>
           </div>
 
@@ -58,8 +40,8 @@ export default function Sponsors() {
         </div>
 
         {/* Partner Logo Cards Grid */}
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {list.map((s) => {
+        {!empty && <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          {sponsors.map((s) => {
             const cardContent = (
               <div className="group relative flex h-28 flex-col items-center justify-center rounded-2xl border border-line bg-surface p-4 text-center shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-tech/50 hover:shadow-md sm:h-32">
                 {s.logo_url ? (
@@ -100,7 +82,7 @@ export default function Sponsors() {
               </div>
             );
           })}
-        </div>
+        </div>}
       </div>
     </section>
   );

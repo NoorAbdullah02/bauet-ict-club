@@ -8,9 +8,12 @@ import { ArrowDown, ArrowUpRight, GraduationCap } from 'lucide-react';
 import Backdrop3D from './Backdrop3D';
 import { useShallow } from 'zustand/react/shallow';
 import Logo from './Logo';
+import { WINGS } from './ClubWings';
 import { useT } from '../lib/i18n';
 import useStore from '../context/store';
 
+
+const FOUNDED = 2019;
 
 const TAGLINES = [
   'Where Technology Meets Innovation', 1800,
@@ -29,7 +32,7 @@ function Stat({ value, label }) {
   return (
     <div ref={ref} className="px-5 py-4 text-center sm:px-8">
       <div className="font-mono text-3xl font-medium text-fg sm:text-4xl">
-        {inView ? <CountUp end={value} duration={1.4} suffix="+" /> : '0+'}
+        {inView ? <CountUp end={value} duration={1.4} /> : '0'}
       </div>
       <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.22em] text-muted">{label}</div>
     </div>
@@ -38,7 +41,7 @@ function Stat({ value, label }) {
 
 export default function Hero() {
   const t = useT();
-  const { events, members } = useStore(useShallow((s) => ({ events: s.events, members: s.members })));
+  const { events, members, projects } = useStore(useShallow((s) => ({ events: s.events, members: s.members, projects: s.projects })));
   const settings = useStore((s) => s.settings);
   const root = useRef(null);
 
@@ -47,12 +50,14 @@ export default function Hero() {
   const contentOpacity = useTransform(scrollYProgress, [0, 1], [1, 0.2]);
   const orbY = useTransform(scrollYProgress, [0, 1], ['0%', '-30%']);
 
+  // only real numbers: a count appears once there is enough to be worth showing
   const stats = [
-    { value: new Set(members.map((m) => m.name)).size || 120, label: 'Members' },
-    { value: events.length || 50, label: 'Events' },
-    { value: 30, label: 'Projects' },
-    { value: 5, label: 'Years' },
-  ];
+    { value: new Set(members.map((m) => m.name)).size, label: 'Members', min: 10 },
+    { value: events.length, label: 'Events', min: 3 },
+    { value: projects.length, label: 'Projects', min: 3 },
+    { value: new Date().getFullYear() - FOUNDED, label: 'Years', min: 1 },
+    { value: WINGS.length, label: 'Wings', min: 1 },
+  ].filter((s) => s.value >= s.min).slice(0, 4);
 
   // an admin can replace the rotating lines with their own (one per line)
   const customLines = (settings?.heroTaglines || '').split('\n').map((l) => l.trim()).filter(Boolean);
@@ -109,7 +114,7 @@ export default function Hero() {
         </motion.div>
 
         <motion.div {...rise(0.11)}
-          className="glass-edge mx-auto mt-16 grid max-w-3xl grid-cols-2 divide-line rounded-3xl border border-line bg-surface/85 backdrop-blur-md sm:grid-cols-4 sm:divide-x">
+          className="glass-edge mx-auto mt-16 flex w-fit max-w-full flex-wrap justify-center divide-line rounded-3xl border border-line bg-surface/85 backdrop-blur-md sm:divide-x [&>*]:min-w-36">
           {stats.map((s) => <Stat key={s.label} {...s} />)}
         </motion.div>
       </motion.div>

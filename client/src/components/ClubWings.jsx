@@ -4,7 +4,7 @@ import { Terminal, Globe, Cpu, ShieldCheck, Bot, Palette, ArrowUpRight } from 'l
 import { useT } from '../lib/i18n';
 import Tilt from './Tilt';
 
-const WINGS = [
+export const WINGS = [
   {
     id: 'cp',
     title: 'Competitive Programming',
