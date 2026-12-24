@@ -382,6 +382,13 @@ input, textarea, select { font-family: var(--font-body); color: var(--fg); }
 .tok-f { color: var(--c-f); } .tok-c { color: var(--c-c); font-style: italic; } .tok-p { color: var(--c-p); }
 .code-cursor { display: inline-block; width: 8px; height: 1.05em; margin-left: 2px; vertical-align: text-bottom; background: var(--c-f); animation: blink 1s steps(1) infinite; }
 
+.term-screen { height: 17.5rem; overflow-y: auto; overscroll-behavior: auto; }
+.term-input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: #fff; font-family: var(--font-mono); font-size: 16px; padding: 6px 0; caret-color: var(--c-f); }
+.term-input::placeholder { color: #6B78AE; }
+.code-foot form:focus-within { box-shadow: 0 1px 0 var(--c-f); }
+.term-chip { font-family: var(--font-mono); font-size: 12px; color: #DCE3FF; border: 1px solid rgba(255,255,255,0.18); border-radius: 999px; padding: 6px 14px; min-height: 32px; transition: border-color .2s, background .2s; }
+.term-chip:hover:not(:disabled), .term-chip:focus-visible { border-color: var(--c-f); background: rgba(61,227,255,0.12); }
+
 .brand-cursor::after { content: '_'; margin-left: 1px; color: var(--tech); animation: blink 1s steps(1) infinite; }
 
 /* terminal-style prompt line used above forms */

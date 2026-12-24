@@ -7,7 +7,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useT } from '../lib/i18n';
 import useStore from '../context/store';
 import Tilt from './Tilt';
-import CodeWindow from './CodeWindow';
+import ClubTerminal from './ClubTerminal';
 import ClubWings from './ClubWings';
 import PanelShowcase from './PanelShowcase';
 import Sponsors from './Sponsors';
@@ -59,7 +59,7 @@ export default function HomeSections() {
             <p className="mt-5 max-w-md text-base leading-8 text-fg2">{settings?.homeIntroText || <>We write code, break things, ship projects and win contests together. If you think in <code className="rounded bg-accent/10 px-1.5 py-0.5 font-mono text-[0.85em] text-accent">for</code> loops and late-night commits — you belong here.</>}</p>
             <div className="prompt-line mt-6"><b>$</b> ls ~/club<br /><span className="text-tech">workshops/</span> <span className="text-tech">contests/</span> <span className="text-tech">projects/</span> <span className="text-tech">weekly-quiz/</span></div>
           </div>
-          <CodeWindow />
+          <ClubTerminal />
         </div>
       </section>
 
