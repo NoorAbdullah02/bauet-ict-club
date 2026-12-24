@@ -173,8 +173,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ),
           const SizedBox(height: 24),
           _MediaReelStrip(items: state.gallery).stagger(0),
-          const SizedBox(height: 20),
-          const _VideoHighlightsCard().stagger(0),
           if (state.featuredCommittee.isNotEmpty) ...[
             const SizedBox(height: 30),
             _AvatarStrip(
@@ -659,29 +657,8 @@ class _MediaReelStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    // Curated fallback moments when database has no gallery items yet
-    final displayItems = items.isNotEmpty
-        ? items
-        : [
-            GalleryItem.fromJson({
-              'id': 101,
-              'title': 'National Hackathon Championship',
-              'category': 'Contest',
-              'image_url': 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=800&q=80',
-            }),
-            GalleryItem.fromJson({
-              'id': 102,
-              'title': 'Robotics & Hardware Lab',
-              'category': 'Robotics',
-              'image_url': 'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?auto=format&fit=crop&w=800&q=80',
-            }),
-            GalleryItem.fromJson({
-              'id': 103,
-              'title': 'AI & Machine Learning Workshop',
-              'category': 'Workshop',
-              'image_url': 'https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=800&q=80',
-            }),
-          ];
+    // only the club's own photos: stock pictures here would look like events that really happened
+    if (items.isEmpty) return const SizedBox.shrink();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -703,10 +680,10 @@ class _MediaReelStrip extends StatelessWidget {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: displayItems.length,
+            itemCount: items.length,
             separatorBuilder: (_, __) => const SizedBox(width: 14),
             itemBuilder: (context, i) {
-              final g = displayItems[i];
+              final g = items[i];
               return GestureDetector(
                 onTap: () => context.go('/gallery'),
                 child: Container(
@@ -782,59 +759,6 @@ class _MediaReelStrip extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Highlight card showing video content and campus journey.
-class _VideoHighlightsCard extends StatelessWidget {
-  const _VideoHighlightsCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: GlassCard(
-        onTap: () => openUrl(context, 'https://www.youtube.com'),
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                gradient: p.brand,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 32),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'CLUB IN MOTION',
-                    style: TextStyle(
-                      color: p.tech,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Watch our hackathon recap & tech talks',
-                    style: displayStyle(context, 14, weight: FontWeight.w700),
-                  ),
-                ],
-              ),
-            ),
-            Icon(Icons.arrow_forward_ios_rounded, size: 14, color: p.muted),
-          ],
-        ),
-      ),
     );
   }
 }

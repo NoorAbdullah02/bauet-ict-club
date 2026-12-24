@@ -6,75 +6,6 @@ import useStore from '../context/store';
 import { thumb } from '../lib/img';
 import { useT } from '../lib/i18n';
 
-// High-resolution curated tech club moments used when user has not yet uploaded custom photos
-const CURATED_MOMENTS = [
-  {
-    id: 'c1',
-    title: 'National Hackathon Championship',
-    category: 'Competition',
-    date: '2025',
-    image_url: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=720&q=70',
-    description: 'Teams collaborating overnight, solving real-world challenges.',
-  },
-  {
-    id: 'c2',
-    title: 'Robotics & Embedded Systems Lab',
-    category: 'Robotics',
-    date: '2025',
-    image_url: 'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?auto=format&fit=crop&w=720&q=70',
-    description: 'Hands-on hardware prototyping and IoT development.',
-  },
-  {
-    id: 'c3',
-    title: 'AI & Machine Learning Workshop',
-    category: 'Workshop',
-    date: '2025',
-    image_url: 'https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=720&q=70',
-    description: 'Deep dive into modern neural architectures and practical LLM fine-tuning.',
-  },
-  {
-    id: 'c4',
-    title: 'Competitive Programming Bootcamp',
-    category: 'Coding',
-    date: '2025',
-    image_url: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=720&q=70',
-    description: 'Algorithmic problem solving and ICPC preparation sessions.',
-  },
-  {
-    id: 'c5',
-    title: 'Annual Tech Summit & Project Expo',
-    category: 'Exhibition',
-    date: '2025',
-    image_url: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=720&q=70',
-    description: 'Showcasing student-engineered innovations to industry leaders.',
-  },
-  {
-    id: 'c6',
-    title: 'Cyber Security & Ethical Hacking Drill',
-    category: 'Security',
-    date: '2025',
-    image_url: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=720&q=70',
-    description: 'Capture-the-flag competitions and defense strategy workshops.',
-  },
-  {
-    id: 'c7',
-    title: 'Web & Mobile Dev Masterclass',
-    category: 'Development',
-    date: '2025',
-    image_url: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=720&q=70',
-    description: 'Full-stack software engineering with modern toolchains.',
-  },
-  {
-    id: 'c8',
-    title: 'Club Orientation & Grand Reception',
-    category: 'Community',
-    date: '2025',
-    image_url: 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=720&q=70',
-    description: 'Welcoming the new generation of tech pioneers to BAUET ICT Club.',
-  },
-];
-
-/** Cards load a small picture; the lightbox opens the same one larger (only when a visitor opens it). */
 const bigPhoto = (url) => (url?.includes('images.unsplash.com') ? url.replace('w=720&q=70', 'w=1400&q=80') : url);
 
 export default function MediaReel() {
@@ -84,16 +15,15 @@ export default function MediaReel() {
   const [isPaused, setIsPaused] = useState(false);
   const trackRef = useRef(null);
 
-  // Combine real database gallery items with curated high-res photos
-  const items = useMemo(() => {
-    const list = gallery && gallery.length > 0 ? gallery : CURATED_MOMENTS;
-    // Ensure at least 6 items for a gorgeous infinite loop
-    if (list.length < 6) return [...list, ...CURATED_MOMENTS.slice(0, 6 - list.length)];
-    return list;
-  }, [gallery]);
+  // only the club's own photos: stock pictures here would look like events that really happened
+  const items = useMemo(() => gallery || [], [gallery]);
 
-  // Duplicate for seamless 50% infinite translation
-  const displayItems = useMemo(() => [...items, ...items], [items]);
+  // repeat a short list so the strip is wide enough, then double it for the seamless 50% loop
+  const displayItems = useMemo(() => {
+    if (!items.length) return [];
+    const wide = Array.from({ length: Math.ceil(6 / items.length) }, () => items).flat();
+    return [...wide, ...wide];
+  }, [items]);
 
   const openLightbox = (item, e) => {
     e.stopPropagation();
@@ -113,6 +43,8 @@ export default function MediaReel() {
     const prevIdx = (idx - 1 + items.length) % items.length;
     setActivePhoto(items[prevIdx]);
   };
+
+  if (!items.length) return null;
 
   return (
     <section className="relative overflow-hidden py-14 sm:py-20">
