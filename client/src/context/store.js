@@ -307,6 +307,14 @@ const useStore = create((set, get) => ({
     set((s) => ({ registrations: s.registrations.map((r) => (r.id === id ? res.data : r)) }));
   },
 
+  // an admin corrects the applicant's own details; the Team member row follows on the server, so reload the team too
+  updateRegistration: async (id, data) => {
+    const res = await api.patch(`/registrations/${id}`, data);
+    set((s) => ({ registrations: s.registrations.map((r) => (r.id === id ? { ...r, ...res.data } : r)) }));
+    get().fetchList('members').catch(() => {});
+    return res.data;
+  },
+
   deleteRegistration: async (id) => {
     await api.delete(`/registrations/${id}`);
     set((s) => ({ registrations: s.registrations.filter((r) => r.id !== id) }));

@@ -925,6 +925,32 @@ const fill = (fields, i) => Object.fromEntries(fields.filter((f) => f.type !== '
       ok(otp.s === 200 && otp.j?.success === true, 'a member can ask for a card code', otp.j);
     }
 
+    // an admin corrects an applicant's own details; the Team member row and the card photo follow
+    {
+      const base = { type: 'committee', full_name: 'Edit Echidna', student_id: 'EE2410', batch: '24', department: 'CSE', phone: '01712340010', email: 'editechidna@example.com', interests: [], experience: 'Beginner', post: 'General Member', photo_url: '/uploads/cccccccccccccccccccccccc.webp' };
+      const apply = await call('POST', '/api/registrations', base);
+      const other = await call('POST', '/api/registrations', { ...base, full_name: 'Edit Emu', student_id: 'EE2411', phone: '01712340011', email: 'editemu@example.com', photo_url: '/uploads/dddddddddddddddddddddddd.webp' });
+      ok(apply.s === 201 && other.s === 201, 'two applications arrive for the edit check');
+      const rid = apply.j.registration.id;
+      const sel = await call('POST', `/api/registrations/${rid}/select`, { session: 'Summer 2026', position: 'General Member' }, T);
+      ok(sel.s === 200, 'the applicant to correct is on the committee');
+      ok((await call('PATCH', `/api/registrations/${rid}`, { full_name: 'x' })).s === 401, 'only an admin edits an application');
+      ok((await call('PATCH', '/api/registrations/999999', { phone: '01712340012' }, T)).s === 404, 'an unknown application is not found');
+      const bad = await call('PATCH', `/api/registrations/${rid}`, { phone: '12345' }, T);
+      ok(bad.s === 400 && bad.j?.fields?.phone, 'a wrong phone number is refused with the field named', bad.j);
+      ok((await call('PATCH', `/api/registrations/${rid}`, { email: 'editemu@example.com' }, T)).s === 409, 'an email another application already uses is refused');
+      const newPhoto = '/uploads/eeeeeeeeeeeeeeeeeeeeeeee.webp';
+      const edit = await call('PATCH', `/api/registrations/${rid}`, { full_name: 'Edit Echidna Corrected', phone: '01712340013', department: 'EEE', batch: '25', student_id: 'EE2499', photo_url: newPhoto, type: 'general' }, T);
+      ok(edit.s === 200 && edit.j.full_name === 'Edit Echidna Corrected' && edit.j.phone === '01712340013' && edit.j.department === 'EEE' && edit.j.photo_url === newPhoto, 'the details are corrected', edit.j);
+      ok(edit.j.type === 'committee', 'the membership type can not be changed');
+      const members = (await call('GET', '/api/members', undefined, T)).j || [];
+      const m = members.find((x) => x.registration_id === rid);
+      ok(m?.name === 'Edit Echidna Corrected' && m.department === 'EEE' && m.batch === '25th' && m.student_id === 'EE2499' && m.image_url === newPhoto, 'the Team member follows: name, department, batch, ID and photo', m);
+      const keep = await call('PATCH', `/api/registrations/${rid}`, { note: 'checked by the admin' }, T);
+      ok(keep.s === 200 && keep.j.photo_url === newPhoto && keep.j.note === 'checked by the admin', 'an edit without a photo keeps the photo');
+      ok((await call('PATCH', `/api/registrations/${rid}`, { photo_url: '' }, T)).s === 400, 'a committee application can not lose its photo');
+    }
+
     // ---- a selected applicant joins the committee hidden: the admin shares the team on the public Team page when it is ready ----
     {
       const apply = await call('POST', '/api/registrations', { type: 'ambassador', full_name: 'Share Sharmin', student_id: 'SS2409', batch: '24', department: 'ICE', phone: '01712340009', email: 'sharesharmin@example.com', interests: ['Design'], experience: 'Beginner', post: 'Department Ambassador', photo_url: '/uploads/bbbbbbbbbbbbbbbbbbbbbbbb.webp' });

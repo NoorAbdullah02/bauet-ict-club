@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Crown, Users, Megaphone, Check, X, Trash2, Download, Loader2, UserCheck, Search, FileSpreadsheet, FileText, FileType2, Mail, Phone, Hash, GraduationCap, Building2, User, CalendarDays, Sparkles, Briefcase, ExternalLink, Eye, Share2, EyeOff } from 'lucide-react';
+import { Crown, Users, Megaphone, Check, X, Pencil, Trash2, Download, Loader2, UserCheck, Search, FileSpreadsheet, FileText, FileType2, Mail, Phone, Hash, GraduationCap, Building2, User, CalendarDays, Sparkles, Briefcase, ExternalLink, Eye, Share2, EyeOff } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import useStore, { api } from '../context/store';
 import { askConfirm, toastTrashed } from '../admin/ui';
@@ -14,6 +14,8 @@ import { POSTS } from '../lib/posts';
 import { saveFile } from '../lib/download';
 import ApplicationsTable from '../admin/ApplicationsTable';
 import { canDelete } from '../admin/roles';
+import { Field, PhotoDrop, DEPARTMENTS, BATCHES } from './join/shared';
+import { compressImage } from '../lib/compressImage';
 
 
 const STATUS_STYLE = {
@@ -50,7 +52,7 @@ function Tile({ icon: Icon, label, children, wide }) {
 }
 
 /** Everything about one applicant in a pop-up, with the same actions as the card. */
-function ApplicantModal({ r, onClose, onApprove, onReject, onTrash, onPick, busy }) {
+function ApplicantModal({ r, onClose, onApprove, onReject, onTrash, onPick, onEdit, busy }) {
   const user = useStore((s) => s.user);
   const [zoom, setZoom] = useState(false); // full-screen photo viewer
   useEffect(() => {
@@ -106,6 +108,7 @@ function ApplicantModal({ r, onClose, onApprove, onReject, onTrash, onPick, busy
           {r.type !== 'general'
             ? <button disabled={busy} onClick={onPick} className="flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white disabled:opacity-40"><UserCheck size={14} /> Select for session</button>
             : <button disabled={busy || r.status === 'approved'} onClick={onApprove} className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-white disabled:opacity-40"><Check size={14} /> Approve</button>}
+          <button disabled={busy} onClick={onEdit} className="flex items-center gap-1.5 rounded-lg border border-line px-4 py-2 text-xs font-semibold text-fg2 hover:border-tech hover:text-tech disabled:opacity-40"><Pencil size={14} /> Edit details</button>
           <button disabled={busy || r.status === 'rejected'} onClick={onReject} className="flex items-center gap-1.5 rounded-lg bg-amber-500/15 px-4 py-2 text-xs font-semibold text-amber-600 disabled:opacity-40"><X size={14} /> Reject</button>
           {canDelete(user) && <button disabled={busy} onClick={onTrash} className="ml-auto flex items-center gap-1.5 rounded-lg bg-red-500/10 px-4 py-2 text-xs font-semibold text-red-600"><Trash2 size={14} /> Trash</button>}
         </div>
@@ -125,6 +128,96 @@ function ApplicantModal({ r, onClose, onApprove, onReject, onTrash, onPick, busy
   );
 }
 
+const EDIT_INPUT = 'w-full rounded-xl border border-line bg-bg px-3.5 py-2.5 text-sm text-fg outline-none transition focus:border-tech focus:ring-4 focus:ring-tech/15';
+
+/** The admin corrects what the applicant typed (a wrong phone, ID, batch, department or photo). The Team member follows. */
+function EditApplicantModal({ r, onClose }) {
+  const { updateRegistration, uploadApplicantPhoto } = useStore(useShallow((s) => ({ updateRegistration: s.updateRegistration, uploadApplicantPhoto: s.uploadApplicantPhoto })));
+  const [f, setF] = useState({ full_name: r.full_name || '', student_id: r.student_id || '', batch: r.batch || '', department: r.department || '', phone: r.phone || '', email: r.email || '', gender: r.gender || '', post: r.post || '', experience: r.experience || '', note: r.note || '', photo_url: r.photo_url || '' });
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  useEffect(() => {
+    const k = (e) => e.key === 'Escape' && !saving && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose, saving]);
+
+  const set = (k) => (e) => { setF((x) => ({ ...x, [k]: e.target.value })); setErrors((x) => ({ ...x, [k]: undefined })); };
+  const batches = BATCHES.includes(f.batch) || !f.batch ? BATCHES : [f.batch, ...BATCHES];
+  const posts = !f.post || POSTS.includes(f.post) ? POSTS : [f.post, ...POSTS];
+
+  const onPhoto = async (file) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return toast.error('Please choose a JPG or PNG image');
+    setUploading(true);
+    try {
+      const small = await compressImage(file, { max: 1200 });
+      if (small.size > 3 * 1024 * 1024) return toast.error('Image is still too large, please pick another photo');
+      const url = await uploadApplicantPhoto(small);
+      setF((x) => ({ ...x, photo_url: url })); setErrors((x) => ({ ...x, photo_url: undefined }));
+    } catch (e) { toast.error(e.response?.data?.error || 'Photo upload failed'); } finally { setUploading(false); }
+  };
+
+  const save = async (e) => {
+    e.preventDefault();
+    if (saving || uploading) return;
+    setSaving(true);
+    try {
+      const body = { ...f };
+      if (r.type !== 'committee') delete body.post; // an ambassador's post is fixed and a general member has none
+      await updateRegistration(r.id, body);
+      toast.success('Details saved');
+      onClose();
+    } catch (err) {
+      setErrors(err.response?.data?.fields || {});
+      toast.error(err.response?.data?.error || 'Could not save');
+    }
+    setSaving(false);
+  };
+
+  return createPortal(
+    <div className="fixed inset-0 z-[360] grid place-items-center p-4">
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={() => !saving && onClose()} className="absolute inset-0 bg-black/55 backdrop-blur-sm" />
+      <motion.form onSubmit={save} role="dialog" aria-label={`Edit ${r.full_name}`} initial={{ opacity: 0, y: 18, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+        className="relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-line bg-bg shadow-[var(--shadow-xl)]">
+        <div className="flex items-center justify-between border-b border-line px-6 py-4">
+          <div><h3 className="font-display text-xl text-fg">Edit details</h3><p className="text-xs text-muted">Fix what the applicant typed. If they are already on the Team page, it is updated too.</p></div>
+          <button type="button" onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-full text-fg2 hover:bg-accent/10"><X size={18} /></button>
+        </div>
+        <div className="grid gap-4 overflow-y-auto p-6 sm:grid-cols-2">
+          <Field label="Full name" required error={errors.full_name} className="sm:col-span-2"><input value={f.full_name} onChange={set('full_name')} maxLength={100} className={EDIT_INPUT} /></Field>
+          <Field label="Student ID" required error={errors.student_id}><input value={f.student_id} onChange={set('student_id')} maxLength={30} className={EDIT_INPUT} /></Field>
+          <Field label="Batch" required error={errors.batch}>
+            <Select aria-label="Batch" value={f.batch} onChange={set('batch')} className={EDIT_INPUT}>{batches.map((b) => <option key={b} value={b}>{b}</option>)}</Select>
+          </Field>
+          <Field label="Department" required error={errors.department}>
+            <Select aria-label="Department" value={f.department} onChange={set('department')} className={EDIT_INPUT}>{DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}</Select>
+          </Field>
+          <Field label="Gender" error={errors.gender}>
+            <Select aria-label="Gender" value={f.gender} onChange={set('gender')} className={EDIT_INPUT}><option value="">Not given</option><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></Select>
+          </Field>
+          <Field label="Phone" required error={errors.phone}><input value={f.phone} onChange={set('phone')} inputMode="tel" maxLength={20} className={EDIT_INPUT} /></Field>
+          <Field label="Email" required error={errors.email}><input type="email" value={f.email} onChange={set('email')} maxLength={100} className={EDIT_INPUT} /></Field>
+          {r.type === 'committee' && (
+            <Field label="Post applied for" required error={errors.post} className="sm:col-span-2">
+              <Select aria-label="Post applied for" value={f.post} onChange={set('post')} className={EDIT_INPUT}>{posts.map((p) => <option key={p} value={p}>{p}</option>)}</Select>
+            </Field>
+          )}
+          {r.type === 'general' && <Field label="Experience" error={errors.experience}><input value={f.experience} onChange={set('experience')} maxLength={20} className={EDIT_INPUT} /></Field>}
+          <Field label="Note" error={errors.note} className="sm:col-span-2"><textarea value={f.note} onChange={set('note')} maxLength={600} rows={3} className={EDIT_INPUT} /></Field>
+          <div className="sm:col-span-2"><PhotoDrop value={f.photo_url} onFile={onPhoto} uploading={uploading} error={errors.photo_url} optional={r.type === 'general'} /></div>
+        </div>
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line bg-surface px-6 py-4">
+          <button type="button" onClick={onClose} disabled={saving} className="rounded-lg border border-line px-4 py-2 text-xs font-semibold text-fg2 hover:border-tech hover:text-tech">Cancel</button>
+          <button type="submit" disabled={saving || uploading} className="flex items-center gap-1.5 rounded-lg bg-accent px-5 py-2 text-xs font-semibold text-white disabled:opacity-50">{saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Save changes</button>
+        </div>
+      </motion.form>
+    </div>,
+    document.body,
+  );
+}
+
+
 function Card({ r, selected, onToggle, onShare, sharing }) {
   const { setRegistrationStatus, setRegistrationPost, deleteRegistration, selectRegistration } = useStore(useShallow((s) => ({ setRegistrationStatus: s.setRegistrationStatus, setRegistrationPost: s.setRegistrationPost, deleteRegistration: s.deleteRegistration, selectRegistration: s.selectRegistration })));
   const user = useStore((s) => s.user);
@@ -142,6 +235,7 @@ function Card({ r, selected, onToggle, onShare, sharing }) {
   const [position, setPosition] = useState(r.post || POSTS[0]);
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState(false);
+  const [editing, setEditing] = useState(false);
   const sessionNames = useStore((st) => st.sessions).map((x) => x.label);
 
   useEffect(() => {
@@ -232,8 +326,9 @@ function Card({ r, selected, onToggle, onShare, sharing }) {
       )}
       {r.note && <p className="mt-3 rounded-lg bg-alt p-3 text-xs leading-6 text-fg2">{r.note}</p>}
 
-      <button onClick={() => setView(true)} className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-tech"><Eye size={14} /> View all details</button>
-      <AnimatePresence>{view && <ApplicantModal r={r} busy={busy} onClose={() => setView(false)} onApprove={approve} onReject={reject} onTrash={trash} onPick={() => { setView(false); setPicking(true); }} />}</AnimatePresence>
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2"><button onClick={() => setView(true)} className="flex items-center gap-1.5 text-xs font-semibold text-tech"><Eye size={14} /> View all details</button><button onClick={() => setEditing(true)} className="flex items-center gap-1.5 text-xs font-semibold text-fg2 hover:text-tech"><Pencil size={14} /> Edit details</button></div>
+      <AnimatePresence>{view && <ApplicantModal r={r} busy={busy} onClose={() => setView(false)} onApprove={approve} onReject={reject} onTrash={trash} onPick={() => { setView(false); setPicking(true); }} onEdit={() => { setView(false); setEditing(true); }} />}</AnimatePresence>
+      <AnimatePresence>{editing && <EditApplicantModal r={r} onClose={() => setEditing(false)} />}</AnimatePresence>
 
       {picking && (
         <div className="mt-4 grid gap-3 rounded-xl border border-accent/30 bg-accent/5 p-4 sm:grid-cols-2">

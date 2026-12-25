@@ -283,6 +283,10 @@ class Api {
         options: _auth,
       ));
 
+  /// An admin corrects an applicant's own details (the server also updates the Team member and the card photo).
+  Future<void> updateRegistration(int id, Map<String, dynamic> body) =>
+      _send(() => _dio.patch('/registrations/$id', data: body, options: _auth));
+
   Future<void> deleteRegistration(int id) => _send(() => _dio.delete('/registrations/$id', options: _auth));
 
   // ---- trash ----

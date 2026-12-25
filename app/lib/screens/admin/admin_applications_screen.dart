@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import '../../core/i18n.dart';
 import 'package:go_router/go_router.dart';
@@ -168,9 +170,23 @@ class _AdminApplicationsScreenState extends State<AdminApplicationsScreen> {
     if (action == null || !mounted) return;
     if (action == 'select') await _select(r);
     if (action == 'post') await _changePost(r);
+    if (action == 'edit') await _edit(r);
     if (action == 'approve') await _confirmStatus(r, 'approved');
     if (action == 'reject') await _confirmStatus(r, 'rejected');
     if (action == 'delete') await _delete(r);
+  }
+
+  /// Correct what the applicant typed (phone, ID, batch, department, photo...). The Team member follows on the server.
+  Future<void> _edit(Registration r) async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => _EditSheet(reg: r, api: _state.api),
+    );
+    if (saved != true || !mounted) return;
+    await _load();
+    if (mounted) showSnack(context, 'Details saved');
   }
 
   /// Move a committee applicant to a different post (they can still be selected for another one later).
@@ -675,6 +691,7 @@ class _DetailsSheet extends StatelessWidget {
           tile(Icons.event_outlined, 'Applied on', r.createdAt == null ? '' : fmtDate(r.createdAt)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(onPressed: () => Navigator.pop(context, 'edit'), icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('Edit details')),
             if (r.type == 'committee') OutlinedButton.icon(onPressed: () => Navigator.pop(context, 'post'), icon: const Icon(Icons.swap_horiz_rounded, size: 18), label: const Text('Change post')),
             if (r.type != 'general') FilledButton.icon(onPressed: () => Navigator.pop(context, 'select'), icon: const Icon(Icons.how_to_reg_rounded, size: 18), label: const Text('Select for team'))
             else if (r.status != 'approved') FilledButton.icon(onPressed: () => Navigator.pop(context, 'approve'), icon: const Icon(Icons.check_rounded, size: 18), label: const Text('Approve'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF34D399), foregroundColor: Colors.black)),
@@ -683,6 +700,128 @@ class _DetailsSheet extends StatelessWidget {
           ]),
         ]),
       ),
+    );
+  }
+}
+
+
+/// Bottom sheet: the admin corrects an applicant's own details. Saves itself so the server's field errors show on the field.
+class _EditSheet extends StatefulWidget {
+  const _EditSheet({required this.reg, required this.api});
+  final Registration reg;
+  final Api api;
+
+  @override
+  State<_EditSheet> createState() => _EditSheetState();
+}
+
+class _EditSheetState extends State<_EditSheet> {
+  late final _name = TextEditingController(text: widget.reg.fullName);
+  late final _sid = TextEditingController(text: widget.reg.studentId);
+  late final _batch = TextEditingController(text: widget.reg.batch);
+  late final _phone = TextEditingController(text: widget.reg.phone);
+  late final _email = TextEditingController(text: widget.reg.email);
+  late final _note = TextEditingController(text: widget.reg.note);
+  late final _experience = TextEditingController(text: widget.reg.experience);
+  late String _dept = widget.reg.department;
+  late String _gender = widget.reg.gender;
+  late String _post = kCommitteePosts.contains(widget.reg.post) || widget.reg.post.isEmpty ? (widget.reg.post.isEmpty ? kCommitteePosts.first : widget.reg.post) : widget.reg.post;
+  PickedPhoto? _photo;
+  Map<String, String> _errors = {};
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    for (final c in [_name, _sid, _batch, _phone, _email, _note, _experience]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _pick() async {
+    final photo = await pickPhoto(context, aspect: 1);
+    if (photo != null && mounted) setState(() => _photo = photo);
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _errors = {};
+    });
+    try {
+      final r = widget.reg;
+      final body = <String, dynamic>{
+        'full_name': _name.text.trim(),
+        'student_id': _sid.text.trim(),
+        'batch': _batch.text.trim(),
+        'department': _dept,
+        'phone': _phone.text.trim(),
+        'email': _email.text.trim(),
+        'gender': _gender,
+        'note': _note.text.trim(),
+        if (r.type == 'committee') 'post': _post,
+        if (r.type == 'general') 'experience': _experience.text.trim(),
+      };
+      // the photo is only sent when a new one was chosen: the shown one is already stored
+      if (_photo != null) body['photo_url'] = await widget.api.uploadPhoto(_photo!.path, _photo!.name, _photo!.mime);
+      await widget.api.updateRegistration(r.id, body);
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _errors = e.fields);
+      showSnack(context, e.message, error: true);
+    } on FileSystemException {
+      if (mounted) showSnack(context, 'Could not read that picture', error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final r = widget.reg;
+    final depts = kDepartments.contains(_dept) || _dept.isEmpty ? kDepartments : [_dept, ...kDepartments];
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(22, 0, 22, MediaQuery.of(context).viewInsets.bottom + 24),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Edit details', style: displayStyle(context, 26)),
+        const SizedBox(height: 4),
+        Text('Fix what the applicant typed. If they are already on the Team page, it is updated too.', style: bodyStyle(context, color: p.muted, size: 13.5)),
+        const SizedBox(height: 16),
+        Row(children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: SizedBox(
+              width: 72,
+              height: 72,
+              child: _photo != null ? Image.file(File(_photo!.path), fit: BoxFit.cover) : NetImage(r.photoUrl, fallbackLabel: r.fullName),
+            ),
+          ),
+          const SizedBox(width: 14),
+          OutlinedButton.icon(onPressed: _saving ? null : _pick, icon: const Icon(Icons.photo_camera_outlined, size: 18), label: Text(_photo == null ? 'Change photo' : 'New photo chosen')),
+        ]),
+        if (_errors['photo_url'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_errors['photo_url']!, style: bodyStyle(context, size: 12.5, color: const Color(0xFFEF4444)))),
+        const SizedBox(height: 14),
+        AppField(controller: _name, label: 'Full name', error: _errors['full_name'], icon: Icons.person_outline_rounded, maxLength: 100),
+        AppField(controller: _sid, label: 'Student ID', error: _errors['student_id'], icon: Icons.tag_rounded, maxLength: 30),
+        AppField(controller: _batch, label: 'Batch', error: _errors['batch'], icon: Icons.school_outlined, keyboard: TextInputType.number, maxLength: 3),
+        PickerField(label: 'Department', value: _dept, options: depts, error: _errors['department'], icon: Icons.apartment_rounded, onChanged: (v) => setState(() => _dept = v)),
+        const SizedBox(height: 14),
+        PickerField(label: 'Gender', value: _gender, options: const ['Male', 'Female', 'Other'], error: _errors['gender'], icon: Icons.wc_rounded, onChanged: (v) => setState(() => _gender = v)),
+        const SizedBox(height: 14),
+        AppField(controller: _phone, label: 'Phone', error: _errors['phone'], icon: Icons.call_outlined, keyboard: TextInputType.phone, maxLength: 20),
+        AppField(controller: _email, label: 'Email', error: _errors['email'], icon: Icons.mail_outline_rounded, keyboard: TextInputType.emailAddress, maxLength: 100),
+        if (r.type == 'committee') ...[
+          PickerField(label: 'Post applied for', value: _post, options: kCommitteePosts.contains(_post) ? kCommitteePosts : [_post, ...kCommitteePosts], error: _errors['post'], icon: Icons.workspace_premium_outlined, onChanged: (v) => setState(() => _post = v)),
+          const SizedBox(height: 14),
+        ],
+        if (r.type == 'general') AppField(controller: _experience, label: 'Experience', error: _errors['experience'], icon: Icons.work_outline_rounded, maxLength: 20),
+        AppField(controller: _note, label: 'Note', error: _errors['note'], icon: Icons.sticky_note_2_outlined, maxLines: 3, maxLength: 600),
+        const SizedBox(height: 12),
+        GradientButton(label: _saving ? 'Saving...' : 'Save changes', icon: Icons.check_rounded, onPressed: _saving ? null : _save),
+      ]),
     );
   }
 }

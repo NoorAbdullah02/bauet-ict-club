@@ -247,6 +247,42 @@ router.post('/export/email', authMiddleware, rateLimit({ windowMs: 10 * 60 * 100
 });
 
 // The admin can move a committee applicant to a different post before (or without) selecting them
+// Admin: correct an applicant's own details (a wrong phone, student ID, batch, department or photo). The same rules as the
+// public form apply; the type can not change. The linked Team member and the card photo follow (utils/people.js).
+const EDITABLE = ['full_name', 'student_id', 'batch', 'department', 'phone', 'email', 'gender', 'post', 'interests', 'experience', 'note', 'photo_url'];
+router.patch('/:id', authMiddleware, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(404).json({ error: 'Application not found' });
+  try {
+    const old = (await pool.query('SELECT * FROM registrations WHERE id = $1 AND deleted_at IS NULL', [id])).rows[0];
+    if (!old) return res.status(404).json({ error: 'Application not found' });
+    const body = { ...old };
+    for (const k of EDITABLE) if (req.body?.[k] !== undefined) body[k] = req.body[k];
+    const { data, errors } = validate({ ...body, type: old.type });
+    // a photo that is not being changed is kept exactly as stored, even if it is an older kind of link
+    const keepPhoto = clean(body.photo_url, 100000) === (old.photo_url || '');
+    if (keepPhoto) { data.photo_url = old.photo_url || ''; if (data.photo_url) delete errors.photo_url; }
+    if (Object.keys(errors).length) return res.status(400).json({ error: 'Please fix the highlighted fields', fields: errors });
+    const { rows } = await pool.query(
+      `UPDATE registrations SET full_name = $1, student_id = $2, batch = $3, department = $4, phone = $5, email = $6, gender = $7,
+              post = $8, interests = $9, experience = $10, note = $11, photo_url = $12
+        WHERE id = $13 AND deleted_at IS NULL RETURNING *`,
+      [data.full_name, data.student_id, data.batch, data.department, data.phone, data.email, data.gender, data.post, data.interests,
+        data.experience, data.note, data.photo_url, id]
+    );
+    // the same person on the Team page: name, department, batch and ID follow (the picture is copied just below)
+    await pool.query(
+      'UPDATE members SET name = $1, department = $2, batch = $3, student_id = $4 WHERE registration_id = $5 AND deleted_at IS NULL',
+      [data.full_name, data.department, /^\d+$/.test(data.batch) ? ordinal(Number(data.batch)) : (data.batch || null), data.student_id || null, id]
+    );
+    await require('../utils/people').syncPersonPicture(rows[0]);
+    res.json(rows[0]);
+  } catch (e) {
+    if (e.code === '23505') return res.status(409).json({ error: 'Another application of this type already uses this email or student ID' });
+    fail(res, e);
+  }
+});
+
 router.patch('/:id/post', authMiddleware, async (req, res) => {
   const post = clean(req.body?.post, 100);
   if (post.length < 2) return res.status(400).json({ error: 'Choose a post' });
