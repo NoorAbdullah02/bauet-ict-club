@@ -3,15 +3,11 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Users, Check, Loader2, ArrowUpRight, ArrowLeft, PartyPopper, RotateCcw, Zap, Gift, MessageCircleHeart } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Backdrop3D from '../Backdrop3D';
-import { Field, PhotoDrop, inputCls, useApplication, DEPARTMENTS, BATCHES } from './shared';
+import { Field, PhotoDrop, inputCls, useApplication, DEPARTMENTS, BATCHES, INTERESTS } from './shared';
 import { cn } from '../../lib/cn';
 import CheckEmailNote from '../CheckEmailNote';
 import useStore from '../../context/store';
 
-const INTERESTS = [
-  'Web Development', 'AI & ML', 'Competitive Programming', 'Cyber Security', 'Robotics & IoT', 'App Development',
-  'UI / UX Design', 'Graphics & Video', 'Photography', 'Content Writing', 'Event Management', 'Public Speaking',
-];
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 const PERKS = [
   { icon: Zap, t: 'Free workshops', d: 'Hands-on sessions every month' },

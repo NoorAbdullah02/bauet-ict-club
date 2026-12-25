@@ -12,6 +12,7 @@ import '../core/utils.dart';
 import '../data/api.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
+import '../widgets/form_widgets.dart';
 import 'event_detail_screen.dart';
 
 /// A member's public profile: photo, post, points, awards and every certificate, with a link to the card.
@@ -135,6 +136,33 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
       if (mounted) showSnack(context, 'Could not read that picture', error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// The member edits their own details. The proof comes first; the private fields (phone...) are only read after it.
+  Future<void> _editProfile() async {
+    if (!await _ensureProof() || !mounted) return;
+    setState(() => _busy = true);
+    Map<String, dynamic> profile;
+    try {
+      profile = await _state.api.cardProfile(widget.memberId, code: widget.code, proof: _proof);
+    } on ApiException catch (e) {
+      if (e.status == 403) _proof = ''; // the proof ran out: ask again next time
+      if (mounted) showSnack(context, e.message, error: true);
+      return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted) return;
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => _ProfileSheet(api: _state.api, id: widget.memberId, code: widget.code, proof: _proof, profile: profile),
+    );
+    if (saved == true) {
+      await _load();
+      if (mounted) showSnack(context, 'Profile saved');
     }
   }
 
@@ -266,6 +294,12 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
                       Wrap(spacing: 4, children: [
                         if (_busy)
                           const Padding(padding: EdgeInsets.only(left: 8, top: 12), child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))),
+                        if (!'${m['id']}'.startsWith('a'))
+                          TextButton.icon(
+                            onPressed: _busy ? null : _editProfile,
+                            icon: const Icon(Icons.edit_outlined, size: 15),
+                            label: const Text('Edit profile', style: TextStyle(fontSize: 12.5)),
+                          ),
                         TextButton.icon(
                           onPressed: _busy ? null : _changePhoto,
                           icon: const Icon(Icons.photo_camera_rounded, size: 15),
@@ -342,6 +376,116 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
         const SizedBox(height: 4),
         Text(value, style: displayStyle(context, 20)),
         Text(label, textAlign: TextAlign.center, style: monoStyle(context, size: 8.5, color: p.muted)),
+      ]),
+    );
+  }
+}
+
+
+/// Bottom sheet: a verified member edits their own details. E-mail and student ID are not here: they identify the person.
+class _ProfileSheet extends StatefulWidget {
+  const _ProfileSheet({required this.api, required this.id, required this.code, required this.proof, required this.profile});
+  final Api api;
+  final String id;
+  final String? code;
+  final String proof;
+  final Map<String, dynamic> profile;
+
+  @override
+  State<_ProfileSheet> createState() => _ProfileSheetState();
+}
+
+class _ProfileSheetState extends State<_ProfileSheet> {
+  Map<String, dynamic> get _p => widget.profile;
+  late final _name = TextEditingController(text: '${_p['name'] ?? ''}');
+  late final _phone = TextEditingController(text: '${_p['phone'] ?? ''}');
+  late final _batch = TextEditingController(text: '${_p['batch'] ?? ''}');
+  late final _bio = TextEditingController(text: '${_p['bio'] ?? ''}');
+  late final _li = TextEditingController(text: '${_p['social_li'] ?? ''}');
+  late final _gh = TextEditingController(text: '${_p['social_gh'] ?? ''}');
+  late final _fb = TextEditingController(text: '${_p['social_fb'] ?? ''}');
+  late String _dept = '${_p['department'] ?? ''}';
+  late String _gender = '${_p['gender'] ?? ''}';
+  late final Set<String> _interests = {for (final i in (_p['interests'] is List ? _p['interests'] as List : const [])) '$i'};
+  Map<String, String> _errors = {};
+  bool _saving = false;
+
+  bool get _hasReg => _p['has_registration'] == true;
+  bool get _general => _p['type'] == 'general';
+
+  @override
+  void dispose() {
+    for (final c in [_name, _phone, _batch, _bio, _li, _gh, _fb]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _errors = {};
+    });
+    try {
+      await widget.api.saveCardProfile(widget.id, code: widget.code, proof: widget.proof, body: {
+        'name': _name.text.trim(),
+        'department': _dept,
+        'batch': _batch.text.trim(),
+        'social_li': _li.text.trim(),
+        'social_gh': _gh.text.trim(),
+        'social_fb': _fb.text.trim(),
+        if (_hasReg) ...{'phone': _phone.text.trim(), 'gender': _gender, 'bio': _bio.text.trim()},
+        if (_general) 'interests': _interests.toList(),
+      });
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _errors = e.fields);
+      showSnack(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final depts = kDepartments.contains(_dept) || _dept.isEmpty ? kDepartments : [_dept, ...kDepartments];
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(22, 0, 22, MediaQuery.of(context).viewInsets.bottom + 24),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Edit your profile', style: displayStyle(context, 26)),
+        const SizedBox(height: 4),
+        Text('Your e-mail and student ID can only be changed by the club.', style: bodyStyle(context, color: p.muted, size: 13.5)),
+        const SizedBox(height: 16),
+        AppField(controller: _name, label: 'Full name', error: _errors['name'], icon: Icons.person_outline_rounded, maxLength: 100),
+        PickerField(label: 'Department', value: _dept, options: depts, error: _errors['department'], icon: Icons.apartment_rounded, onChanged: (v) => setState(() => _dept = v)),
+        const SizedBox(height: 14),
+        AppField(controller: _batch, label: 'Batch', error: _errors['batch'], icon: Icons.school_outlined, keyboard: TextInputType.number, maxLength: 3),
+        if (_hasReg) ...[
+          AppField(controller: _phone, label: 'Phone', error: _errors['phone'], icon: Icons.call_outlined, keyboard: TextInputType.phone, maxLength: 20),
+          PickerField(label: 'Gender', value: _gender, options: const ['Male', 'Female', 'Other'], error: _errors['gender'], icon: Icons.wc_rounded, onChanged: (v) => setState(() => _gender = v)),
+          const SizedBox(height: 14),
+          AppField(controller: _bio, label: 'About you', error: _errors['bio'], icon: Icons.sticky_note_2_outlined, maxLines: 3, maxLength: 600),
+        ],
+        if (_general) ...[
+          Text('INTERESTS · ${_interests.length}/8', style: monoStyle(context, size: 10.5, color: p.tech)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final i in kInterests)
+              PillChip(label: i, selected: _interests.contains(i), color: p.third, onTap: () => setState(() {
+                    if (!_interests.remove(i) && _interests.length < 8) _interests.add(i);
+                  })),
+          ]),
+          if (_errors['interests'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_errors['interests']!, style: bodyStyle(context, size: 12.5, color: const Color(0xFFEF4444)))),
+          const SizedBox(height: 14),
+        ],
+        AppField(controller: _li, label: 'LinkedIn link', error: _errors['social_li'], icon: Icons.link_rounded, keyboard: TextInputType.url, maxLength: 200),
+        AppField(controller: _gh, label: 'GitHub link', error: _errors['social_gh'], icon: Icons.link_rounded, keyboard: TextInputType.url, maxLength: 200),
+        AppField(controller: _fb, label: 'Facebook link', error: _errors['social_fb'], icon: Icons.link_rounded, keyboard: TextInputType.url, maxLength: 200),
+        const SizedBox(height: 12),
+        GradientButton(label: _saving ? 'Saving...' : 'Save', icon: Icons.check_rounded, onPressed: _saving ? null : _save),
       ]),
     );
   }

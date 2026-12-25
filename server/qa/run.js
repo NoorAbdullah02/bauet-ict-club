@@ -905,6 +905,37 @@ const fill = (fields, i) => Object.fromEntries(fields.filter((f) => f.type !== '
       ok((await call('PATCH', `/api/registrations/${rid}/status`, { status: 'rejected' }, T)).s === 200 && (await call('GET', `/api/card/${f.j.id}?c=${f.j.code}`)).s === 404, 'a card stops working when the approval is withdrawn');
     }
 
+    // a verified member edits their own profile; the e-mail and student ID stay as they are
+    {
+      const apply = await call('POST', '/api/registrations', { type: 'general', full_name: 'Profile Pangolin', student_id: 'PG2301', batch: '23', department: 'CSE', phone: '01712340020', email: 'profilepangolin@example.com', interests: ['Web Development'], experience: 'Beginner' });
+      const rid = apply.j.registration.id;
+      await call('PATCH', `/api/registrations/${rid}/status`, { status: 'approved' }, T);
+      const f = await call('POST', '/api/card/find', { email: 'profilepangolin@example.com', student_id: 'PG2301' });
+      const key = f.j.id; const code = f.j.code;
+      const g0 = await call('GET', `/api/card/${key}/profile`);
+      ok(g0.s === 403 && g0.j.needs_otp === true, 'the editable profile is closed without proof');
+      ok((await call('PATCH', `/api/card/${key}/profile`, { name: 'Hacked Name' })).s === 403, 'nobody changes a profile without proof');
+      const g1 = await call('GET', `/api/card/${key}/profile?c=${code}`);
+      ok(g1.s === 200 && g1.j.phone === '01712340020' && g1.j.name === 'Profile Pangolin' && g1.j.type === 'general' && g1.j.batch === '23', 'with proof the member sees their own details, phone included', g1.j);
+      ok((await call('PATCH', `/api/card/${key}/profile`, { code, phone: '12345' })).j?.fields?.phone, 'a wrong phone number is refused');
+      ok((await call('PATCH', `/api/card/${key}/profile`, { code, social_gh: 'javascript:alert(1)' })).j?.fields?.social_gh, 'a link that is not http(s) is refused');
+      ok((await call('PATCH', `/api/card/${key}/profile`, { code, interests: [] })).j?.fields?.interests, 'a general member keeps at least one interest');
+      const edit = await call('PATCH', `/api/card/${key}/profile`, { code, name: 'Profile Pangolin Rahman', phone: '01712340021', department: 'EEE', batch: '25', bio: 'I like robots.', interests: ['Robotics', 'AI'], social_gh: 'https://github.com/pangolin', email: 'stolen@example.com', student_id: 'HACK1', post: 'President', status: 'pending' }, undefined);
+      ok(edit.s === 200 && edit.j.profile.name === 'Profile Pangolin Rahman' && edit.j.profile.batch === '25' && edit.j.profile.interests.length === 2, 'the member saves their own profile', edit.j);
+      const row = ((await call('GET', '/api/registrations', undefined, T)).j || []).find((x) => x.id === rid);
+      ok(row.email === 'profilepangolin@example.com' && row.student_id === 'PG2301' && row.status === 'approved' && row.phone === '01712340021' && row.department === 'EEE', 'e-mail, student ID, post and status can not be changed from the profile');
+      const card = await call('GET', `/api/card/${key}?c=${code}`);
+      ok(card.j.member.name === 'Profile Pangolin Rahman' && card.j.member.batch === '25' && card.j.member.social_gh === 'https://github.com/pangolin' && card.j.member.bio === 'I like robots.', 'the public card shows the new details', card.j.member);
+      // a committee member on the Team page: an admin login is proof too, and the Team row follows (batch as "25th")
+      const ap = await call('POST', '/api/registrations', { type: 'committee', full_name: 'Team Tapir', student_id: 'TT2301', batch: '23', department: 'CSE', phone: '01712340022', email: 'teamtapir@example.com', interests: [], experience: 'Beginner', post: 'General Member', photo_url: '/uploads/ffffffffffffffffffffffff.webp' });
+      const sel = await call('POST', `/api/registrations/${ap.j.registration.id}/select`, { session: 'Summer 2026', position: 'General Member' }, T);
+      const memId = sel.j.member.id;
+      const te = await call('PATCH', `/api/card/${memId}/profile`, { name: 'Team Tapir Khan', batch: '24', social_li: 'https://www.linkedin.com/in/tapir' }, T);
+      ok(te.s === 200, 'an admin login may edit a profile', te.j);
+      const mm = ((await call('GET', '/api/members', undefined, T)).j || []).find((x) => x.id === memId);
+      ok(mm.name === 'Team Tapir Khan' && mm.batch === '24th' && mm.social_li === 'https://www.linkedin.com/in/tapir', 'the Team row follows the profile edit', mm);
+    }
+
     // one person lives in two rows: a photo changed on the Team page must reach the card and the certificate
     {
       const apply = await call('POST', '/api/registrations', { type: 'committee', full_name: 'Photo Porcupine', student_id: 'PP2307', batch: '23', department: 'CSE', phone: '01712340000', email: 'photoporcupine@example.com', interests: ['Web Development'], experience: 'Beginner', post: 'General Member', photo_url: '/uploads/aaaaaaaaaaaaaaaaaaaaaaaa.webp' });

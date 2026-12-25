@@ -9,6 +9,10 @@ import { scrollToFirstError } from '../../lib/forms';
 
 export { POSTS } from '../../lib/posts';
 export const DEPARTMENTS = ['ICE', 'CSE', 'EEE', 'CE', 'ME', 'BBA', 'LLB', 'ENG', 'ELL', 'Other'];
+export const INTERESTS = [
+  'Web Development', 'AI & ML', 'Competitive Programming', 'Cyber Security', 'Robotics & IoT', 'App Development',
+  'UI / UX Design', 'Graphics & Video', 'Photography', 'Content Writing', 'Event Management', 'Public Speaking',
+];
 export const BATCHES = Array.from({ length: 19 }, (_, i) => String(12 + i));
 
 export const inputCls = (err) => cn(

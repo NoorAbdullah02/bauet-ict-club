@@ -308,8 +308,8 @@ router.get('/:id', async (req, res) => {
       const code = cardCode(raw);
       if (!same(given, code)) return res.status(404).json({ error: 'Member not found' });
       const r = (await pool.query(
-        `SELECT r.id, r.type, r.full_name, r.email, r.student_id, r.department, r.batch, r.post, r.photo_url, r.interests, r.experience, r.note, r.birth_date, r.created_at,
-                m.image_url AS member_image
+        `SELECT r.id, r.type, r.full_name, r.email, r.student_id, r.department, r.batch, r.post, r.photo_url, r.interests, r.experience, r.note, r.birth_date, r.created_at, r.social_fb, r.social_gh, r.social_li,
+                m.image_url AS member_image, m.social_fb AS m_fb, m.social_gh AS m_gh, m.social_li AS m_li
            FROM registrations r LEFT JOIN members m ON m.registration_id = r.id AND m.deleted_at IS NULL
           WHERE r.id = $1 AND r.status = 'approved' AND r.deleted_at IS NULL`,
         [id]
@@ -329,6 +329,9 @@ router.get('/:id', async (req, res) => {
           current: true,
           bio: r.note || '',
           interests: r.interests || [],
+          social_fb: r.social_fb || r.m_fb || '',
+          social_gh: r.social_gh || r.m_gh || '',
+          social_li: r.social_li || r.m_li || '',
         },
         stats,
         code, // the caller already proved they know it
@@ -439,6 +442,102 @@ router.patch('/:id/photo', patchLimiter, async (req, res) => {
       await pool.query('UPDATE registrations SET photo_url = $1 WHERE id = $2 AND deleted_at IS NULL', [photoUrl, m.registration_id]).catch(() => {});
     }
     return res.json({ success: true, image_url: result.rows[0].image_url });
+  } catch (e) { fail(res, e); }
+});
+
+/* ---------- a verified member edits their own profile ----------
+ * Same proof as the photo and the date of birth (e-mail code, the secret card code of an approved applicant, or an admin).
+ * Never editable here: e-mail and student ID (they are how a person is found), the post, the type and the status. */
+const DEPARTMENTS = ['ICE', 'CSE', 'EEE', 'CE', 'ME', 'BBA', 'LLB', 'ENG', 'ELL', 'Other'];
+const GENDERS = ['Male', 'Female', 'Other', ''];
+const text = (v, max) => String(v ?? '').trim().slice(0, max);
+const ordinal = (n) => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th')}`;
+const digitsOf = (v) => String(v ?? '').replace(/\D/g, '').slice(0, 3);
+const linkOk = (v) => { try { const u = new URL(v); return u.protocol === 'https:' || u.protocol === 'http:'; } catch { return false; } };
+
+/** The registration row and the Team member row of one person, whichever key the card was opened with. */
+async function personOf(raw) {
+  if (/^r\d+$/.test(raw)) {
+    const reg = (await pool.query("SELECT * FROM registrations WHERE id = $1 AND status = 'approved' AND deleted_at IS NULL", [Number(raw.slice(1))])).rows[0] || null;
+    if (!reg) return { reg: null, mem: null };
+    const mem = (await pool.query('SELECT * FROM members WHERE registration_id = $1 AND deleted_at IS NULL ORDER BY id LIMIT 1', [reg.id])).rows[0] || null;
+    return { reg, mem };
+  }
+  if (!/^\d+$/.test(raw)) return { reg: null, mem: null };
+  const mem = (await pool.query('SELECT * FROM members WHERE id = $1 AND deleted_at IS NULL', [Number(raw)])).rows[0] || null;
+  if (!mem) return { reg: null, mem: null };
+  const reg = mem.registration_id ? (await pool.query('SELECT * FROM registrations WHERE id = $1 AND deleted_at IS NULL', [mem.registration_id])).rows[0] || null : null;
+  return { reg, mem };
+}
+
+const profileOf = ({ reg, mem }) => ({
+  name: reg?.full_name || mem?.name || '',
+  phone: reg?.phone || '',
+  department: reg?.department || mem?.department || '',
+  batch: digitsOf(reg?.batch || mem?.batch),
+  gender: reg?.gender || '',
+  bio: reg?.note || '',
+  interests: Array.isArray(reg?.interests) ? reg.interests : [],
+  social_fb: reg?.social_fb || mem?.social_fb || '',
+  social_gh: reg?.social_gh || mem?.social_gh || '',
+  social_li: reg?.social_li || mem?.social_li || '',
+  // what this person may fill in: a committee or ambassador applicant has no interests list, a person added by hand has no phone on record
+  has_registration: !!reg,
+  type: reg?.type || null,
+});
+
+router.get('/:id/profile', patchLimiter, async (req, res) => {
+  const raw = String(req.params.id);
+  if (!(await mayEdit(req, raw))) return res.status(403).json({ error: 'Please prove it is you first: confirm the 6-digit code sent to your e-mail.', needs_otp: true });
+  try {
+    const person = await personOf(raw);
+    if (!person.reg && !person.mem) return res.status(404).json({ error: 'Member not found' });
+    res.set('Cache-Control', 'no-store').json(profileOf(person));
+  } catch (e) { fail(res, e); }
+});
+
+router.patch('/:id/profile', patchLimiter, async (req, res) => {
+  const raw = String(req.params.id);
+  if (!(await mayEdit(req, raw))) return res.status(403).json({ error: 'Please prove it is you first: confirm the 6-digit code sent to your e-mail.', needs_otp: true });
+  try {
+    const person = await personOf(raw);
+    const { reg, mem } = person;
+    if (!reg && !mem) return res.status(404).json({ error: 'Member not found' });
+    const now = profileOf(person);
+    const b = req.body || {};
+    const given = (k) => (b[k] !== undefined ? b[k] : now[k]);
+    const next = {
+      name: text(given('name'), 100), phone: text(given('phone'), 20), department: text(given('department'), 30),
+      batch: digitsOf(given('batch')), gender: text(given('gender'), 10), bio: text(given('bio'), 600),
+      social_fb: text(given('social_fb'), 200), social_gh: text(given('social_gh'), 200), social_li: text(given('social_li'), 200),
+    };
+    const errors = {};
+    if (next.name.length < 2 || !/^[\p{L}\p{M}\s.'-]+$/u.test(next.name)) errors.name = 'Enter your full name (letters only)';
+    if (reg && !/^(\+?88)?01[3-9]\d{8}$/.test(next.phone.replace(/[\s-]/g, ''))) errors.phone = 'Enter a valid Bangladeshi mobile number';
+    if (!DEPARTMENTS.includes(next.department)) errors.department = 'Select your department';
+    if (!/^\d{1,3}$/.test(next.batch)) errors.batch = 'Enter your batch number, e.g. 14';
+    if (!GENDERS.includes(next.gender)) errors.gender = 'Invalid selection';
+    for (const k of ['social_fb', 'social_gh', 'social_li']) if (next[k] && !linkOk(next[k])) errors[k] = 'Paste the full link, starting with https://';
+    let interests = now.interests;
+    if (reg?.type === 'general' && b.interests !== undefined) {
+      interests = [...new Set((Array.isArray(b.interests) ? b.interests : []).map((i) => text(i, 40)).filter(Boolean))].slice(0, 8);
+      if (!interests.length) errors.interests = 'Pick at least one area of interest';
+    }
+    if (Object.keys(errors).length) return res.status(400).json({ error: 'Please fix the highlighted fields', fields: errors });
+
+    if (reg) {
+      await pool.query(
+        `UPDATE registrations SET full_name = $1, phone = $2, department = $3, batch = $4, gender = $5, note = $6, interests = $7,
+                social_fb = $8, social_gh = $9, social_li = $10 WHERE id = $11`,
+        [next.name, next.phone, next.department, next.batch, next.gender, next.bio, interests, next.social_fb, next.social_gh, next.social_li, reg.id]
+      );
+    }
+    // the Team page row follows (its batch is written as "14th")
+    if (mem) {
+      await pool.query('UPDATE members SET name = $1, department = $2, batch = $3, social_fb = $4, social_gh = $5, social_li = $6 WHERE id = $7',
+        [next.name, next.department, ordinal(Number(next.batch)), next.social_fb || null, next.social_gh || null, next.social_li || null, mem.id]);
+    }
+    res.json({ success: true, profile: profileOf(await personOf(raw)) });
   } catch (e) { fail(res, e); }
 });
 

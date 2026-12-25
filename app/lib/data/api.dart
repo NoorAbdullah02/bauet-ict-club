@@ -501,6 +501,14 @@ class Api {
   Future<void> setCardPhoto(Object id, {required String code, required String photoUrl, String? proof}) =>
       _send(() => _dio.patch('/card/$id/photo', data: {'code': code, if (proof != null && proof.isNotEmpty) 'proof': proof, 'photo_url': photoUrl}));
 
+  /// The details a verified member may edit about themselves (phone and other private fields included): needs the proof.
+  Future<Map<String, dynamic>> cardProfile(Object id, {String? code, String? proof}) async => _map(await _send(() => _dio.get('/card/$id/profile',
+      queryParameters: {if (code != null && code.isNotEmpty) 'c': code, if (proof != null && proof.isNotEmpty) 'proof': proof}, options: Options(headers: {'Cache-Control': 'no-cache'}))));
+
+  /// Saves the member's own profile. Throws ApiException with `fields` when something is not valid.
+  Future<void> saveCardProfile(Object id, {String? code, String? proof, required Map<String, dynamic> body}) => _send(() => _dio.patch('/card/$id/profile',
+      data: {if (code != null && code.isNotEmpty) 'code': code, if (proof != null && proof.isNotEmpty) 'proof': proof, ...body}));
+
   /// Saves a birth date (for the automatic birthday wish): body { code, proof, birth_date }.
   Future<void> setCardBirthdate(Object id, {required String code, required String date, String? proof}) =>
       _send(() => _dio.patch('/card/$id/birthdate', data: {'code': code, if (proof != null && proof.isNotEmpty) 'proof': proof, 'birth_date': date}));

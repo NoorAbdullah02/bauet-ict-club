@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { BadgeCheck, Loader2, Award, Calendar, Share2, Copy, Check, Download, ExternalLink, Sparkles, CreditCard, Shield, Flame, BookOpen, Camera, Zap, CheckCircle2, Cake, Mail, KeyRound } from 'lucide-react';
+import { BadgeCheck, Loader2, Award, Calendar, Share2, Copy, Check, Download, ExternalLink, Sparkles, CreditCard, Shield, Flame, BookOpen, Camera, Zap, CheckCircle2, Cake, Mail, KeyRound, Pencil } from 'lucide-react';
 import { Facebook, Github, Linkedin } from '../lib/brandIcons';
 import toast from 'react-hot-toast';
 import { api } from '../context/store';
@@ -10,6 +10,7 @@ import { prettyCode } from '../lib/qr';
 import { thumb } from '../lib/img';
 import { copyText } from '../lib/share';
 import { compressImage } from '../lib/compressImage';
+import ProfileEditModal from './ProfileEditModal';
 
 const BADGE_MAP = {
   first: { name: 'First Step', icon: '🌱', desc: 'Attended 1st Club Event' },
@@ -79,6 +80,26 @@ export default function MemberProfile() {
       setVMsg(err.response?.data?.error || 'That code is not right, or it has expired.');
     }
     setVBusy(false);
+  };
+
+  // the member's own details: loaded only after the proof, saved with the same proof
+  const [editor, setEditor] = useState(null);
+  const openEditor = async () => {
+    const load = async () => {
+      const r = await api.get(`/card/${id}/profile`, { params: { c: c || undefined, proof: proofRef.current || undefined } });
+      setEditor(r.data);
+    };
+    try { await attempt(load); } catch (err) { toast.error(err.response?.data?.error || 'Could not open the editor'); }
+  };
+  const saveProfile = async (values) => {
+    const run = async () => {
+      await api.patch(`/card/${id}/profile`, { code: c || data.code, proof: proofRef.current || undefined, ...values });
+      const fresh = await api.get(`/card/${id}`, { params: c ? { c } : {} });
+      setData(fresh.data);
+      setEditor(null);
+      toast.success('Profile updated');
+    };
+    if (!(await attempt(run))) setEditor(null); // the proof ran out: confirm the e-mail code, then it saves
   };
 
   const handleSaveDob = async (e) => {
@@ -257,6 +278,9 @@ export default function MemberProfile() {
                 <Link to={cardLink} className="btn-primary !px-4 !py-2.5 text-xs inline-flex items-center gap-2">
                   <CreditCard size={15} /> Digital Card
                 </Link>
+                {data.code && !/^a\d+$/.test(String(m.id)) && (
+                  <button type="button" onClick={openEditor} className="btn-outline !px-4 !py-2.5 text-xs inline-flex items-center gap-2"><Pencil size={15} /> Edit profile</button>
+                )}
                 <button onClick={copyProfile} className="btn-outline !px-4 !py-2.5 text-xs inline-flex items-center gap-2">
                   {copied ? <Check size={15} className="text-emerald-500" /> : <Copy size={15} />}
                   {copied ? 'Copied' : 'Share'}
@@ -336,7 +360,7 @@ export default function MemberProfile() {
               <form onSubmit={vSent ? confirmCode : requestCode} className="mt-4 rounded-2xl border border-tech/40 bg-tech/5 p-4">
                 <p className="flex items-center gap-2 text-xs font-semibold text-tech"><Shield size={14} /> Confirm it is you</p>
                 <p className="mt-1 text-xs leading-5 text-fg2">
-                  To change your photo or your date of birth, we send a 6-digit code to the e-mail you joined the club with.
+                  To change your photo, your date of birth or your profile, we send a 6-digit code to the e-mail you joined the club with.
                   A card code alone is public on the Team page, so it is not enough to change anything.
                 </p>
                 {!vSent ? (
@@ -359,6 +383,8 @@ export default function MemberProfile() {
                 {vMsg && <p role="status" className="mt-2 text-xs text-amber-600">{vMsg}</p>}
               </form>
             )}
+
+            {editor && <ProfileEditModal initial={editor} onSave={saveProfile} onClose={() => setEditor(null)} />}
 
             {/* Bio / About */}
             {m.bio && (
