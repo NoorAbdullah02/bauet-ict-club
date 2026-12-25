@@ -221,7 +221,7 @@ async function initDb() {
     for (const t of ['events', 'notices']) await client.query(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS notified_snapshot TEXT`);
     // notices and achievements can carry a picture too
     for (const t of ['notices', 'achievements']) await client.query(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS image_url TEXT`);
-    for (const t of ['events', 'notices', 'members', 'achievements', 'registrations', 'gallery', 'posts', 'messages', ...features.map((f) => f.table)]) {
+    for (const t of ['events', 'notices', 'members', 'achievements', 'registrations', 'gallery', 'posts', 'messages', 'quizzes', ...features.map((f) => f.table)]) {
       await client.query(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS is_demo BOOLEAN DEFAULT false`);
     }
     // applications in the trash must not block the same person from applying again

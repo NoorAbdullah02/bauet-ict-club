@@ -1,6 +1,6 @@
 const pool = require('../config/db');
 
-const DEMO_TABLES = ['events', 'notices', 'members', 'achievements', 'registrations', 'gallery', 'posts', 'messages', 'projects', 'subscribers', 'page_views', 'point_awards', 'advisors', 'contests', 'jobs', 'resources', 'sponsors', 'testimonials'];
+const DEMO_TABLES = ['events', 'notices', 'members', 'achievements', 'registrations', 'gallery', 'posts', 'messages', 'projects', 'subscribers', 'page_views', 'point_awards', 'advisors', 'contests', 'jobs', 'resources', 'sponsors', 'testimonials', 'faqs', 'weekly_sessions', 'quizzes'];
 const SESSION = 'Winter 2026';
 
 const day = (offset) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
@@ -135,6 +135,29 @@ const MESSAGES = [
   ['Tahmid Hasan', 'demo.tahmid@example.com', 'Certificate', 'I attended the Python workshop. Will participants get a certificate?'],
 ];
 
+const FAQS = [
+  ['Who can join the BAUET ICT Club?', 'Any BAUET student from any department and batch. You only need curiosity about technology.', 1],
+  ['Is there a membership fee?', 'Applying through the website is free. Some events with materials may ask for a small fee, shown on the event page.', 2],
+  ['What is the difference between a committee member, a general member and an ambassador?', 'Committee members run the club for a session and are shown on the Team page. General members join activities and learn. Ambassadors represent their department.', 3],
+  ['How do I apply for the executive committee?', 'Open Join, choose Committee Member, upload a clear photo, pick a post and submit. The current committee reviews applications.', 4],
+  ['Do I get a certificate for attending a workshop?', 'Yes. Events with check-in give a PDF certificate with your name, sent to your email.', 5],
+  ['How do the weekly quiz points work?', 'Confirm your email, answer before the timer ends, and every right answer becomes leaderboard points.', 6],
+  ['Is there a phone app?', 'Yes, an Android app with events, notices, the quiz and your member card. Download it from the Get the app page.', 7],
+  ['How can I contact the club?', 'Use the Contact page or write to the club email shown in the footer.', 8],
+];
+const WEEKLY = [
+  ['Competitive Programming Practice', 'Programming', 'Wednesday', '04:00 PM', 'CSE Lab 2', 'Algorithms, problem solving and interview prep.', 1],
+  ['Web Development Circle', 'Web', 'Friday', '03:30 PM', 'CSE Lab 1', 'Build one small project every two weeks.', 2],
+  ['Robotics & IoT Hour', 'Robotics', 'Sunday', '05:00 PM', 'Electronics Lab', 'Arduino and ESP32 hands-on.', 3],
+];
+const QUIZ_QUESTIONS = [
+  ['What does HTML stand for?', ['HyperText Markup Language', 'High Tech Modern Language', 'Home Tool Markup Language'], 0],
+  ['Which one is a JavaScript framework for building user interfaces?', ['Django', 'React', 'Laravel', 'Flask'], 1],
+  ['What is the time complexity of binary search?', ['O(n)', 'O(n log n)', 'O(log n)', 'O(1)'], 2],
+  ['Which command shows the history of a Git repository?', ['git log', 'git push', 'git clone'], 0],
+  ['What does CPU stand for?', ['Central Process Unit', 'Central Processing Unit', 'Computer Personal Unit'], 1],
+];
+
 async function count() {
   let n = 0;
   for (const t of DEMO_TABLES) n += Number((await pool.query(`SELECT COUNT(*) AS c FROM ${t} WHERE is_demo = true`)).rows[0].c);
@@ -196,6 +219,18 @@ async function loadDemo() {
   for (const [i, [name, website, tier, sort_order]] of SPONSORS.entries()) {
     await pool.query('INSERT INTO sponsors (name, website, logo_url, tier, sort_order, is_demo) VALUES ($1,$2,$3,$4,$5,true)', [name, website, scene('stage', name, i), tier, sort_order]);
   }
+  for (const [question, answer, sort_order] of FAQS) {
+    await pool.query('INSERT INTO faqs (question, answer, sort_order, is_demo) VALUES ($1,$2,$3,true)', [question, answer, sort_order]);
+  }
+  for (const [title, topic, dayName, time, place, note, sort_order] of WEEKLY) {
+    await pool.query('INSERT INTO weekly_sessions (title, topic, day, time, place, note, sort_order, active, is_demo) VALUES ($1,$2,$3,$4,$5,$6,$7,true,true)', [title, topic, dayName, time, place, note, sort_order]);
+  }
+  // one quiz that is open now (so it can be played), one that opens next week
+  const questions = QUIZ_QUESTIONS.map(([q, options, answer]) => ({ q, options, answer }));
+  await pool.query('INSERT INTO quizzes (title, description, opens_at, closes_at, minutes, points_each, published, questions, is_demo) VALUES ($1,$2,$3,$4,$5,$6,true,$7::jsonb,true)',
+    ['Weekly Quiz: Tech Basics', 'Five quick questions. Right answers become leaderboard points.', new Date(Date.now() - 864e5), new Date(Date.now() + 6 * 864e5), 10, 2, JSON.stringify(questions)]);
+  await pool.query('INSERT INTO quizzes (title, description, opens_at, closes_at, minutes, points_each, published, questions, is_demo) VALUES ($1,$2,$3,$4,$5,$6,true,$7::jsonb,true)',
+    ['Weekly Quiz: Next week', 'Opens next week.', new Date(Date.now() + 7 * 864e5), new Date(Date.now() + 14 * 864e5), 10, 2, JSON.stringify(questions.slice().reverse())]);
   for (const email of SUBSCRIBERS) await pool.query('INSERT INTO subscribers (email, is_demo) VALUES ($1,true)', [email]);
   for (const [name, email, subject, message] of MESSAGES) {
     await pool.query('INSERT INTO messages (name, email, subject, message, is_demo) VALUES ($1,$2,$3,$4,true)', [name, email, subject, message]);
