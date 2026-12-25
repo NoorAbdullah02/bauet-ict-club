@@ -1,6 +1,6 @@
 {
-  "build": 272,
+  "build": 278,
   "min": 0,
   "name": "1.0.1",
-  "notes": "The home page now shows only the club's own photos; placeholder pictures and videos are gone."
+  "notes": "Admins can now fix an applicant's details (name, phone, batch, department, photo) from the Applications screen."
 }
