@@ -1,6 +1,6 @@
 {
-  "build": 278,
+  "build": 279,
   "min": 0,
   "name": "1.0.1",
-  "notes": "Admins can now fix an applicant's details (name, phone, batch, department, photo) from the Applications screen."
+  "notes": "Verified members can now edit their own profile (name, phone, batch, bio, interests, social links) from the app."
 }
