@@ -1,6 +1,6 @@
 {
-  "build": 279,
+  "build": 280,
   "min": 0,
   "name": "1.0.1",
-  "notes": "Verified members can now edit their own profile (name, phone, batch, bio, interests, social links) from the app."
+  "notes": "Member profile now shows your level, XP progress and club milestones."
 }
