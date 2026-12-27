@@ -316,6 +316,8 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
                       ]),
                     ]),
                   ),
+                  const SizedBox(height: 18),
+                  _JourneyCard(journey: memberJourney(points: points, events: events)),
                   if (awards.isNotEmpty) ...[
                     const SizedBox(height: 18),
                     Text('Points earned', style: monoStyle(context, size: 11, color: p.tech)),
@@ -486,6 +488,88 @@ class _ProfileSheetState extends State<_ProfileSheet> {
         AppField(controller: _fb, label: 'Facebook link', error: _errors['social_fb'], icon: Icons.link_rounded, keyboard: TextInputType.url, maxLength: 200),
         const SizedBox(height: 12),
         GradientButton(label: _saving ? 'Saving...' : 'Save', icon: Icons.check_rounded, onPressed: _saving ? null : _save),
+      ]),
+    );
+  }
+}
+
+
+/// Level ring and milestones, from real points and events only (same rules as the website).
+class _JourneyCard extends StatelessWidget {
+  const _JourneyCard({required this.journey});
+  final Journey journey;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final j = journey;
+    final next = j.next;
+    return GlassCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Semantics(
+            label: 'Level ${j.level}, ${(j.fraction * 100).round()} percent to the next level',
+            child: SizedBox(
+              width: 96,
+              height: 96,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: j.fraction),
+                duration: const Duration(milliseconds: 900),
+                curve: Curves.easeOutCubic,
+                builder: (_, v, __) => Stack(alignment: Alignment.center, children: [
+                  SizedBox.expand(child: CircularProgressIndicator(value: 1, strokeWidth: 8, color: p.line)),
+                  SizedBox.expand(child: CircularProgressIndicator(value: v, strokeWidth: 8, strokeCap: StrokeCap.round, color: p.accent)),
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text('LEVEL', style: monoStyle(context, size: 8.5, color: p.muted)),
+                    Text('${j.level}', style: displayStyle(context, 30)),
+                  ]),
+                ]),
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${j.toNext} XP to level ${j.level + 1}', style: bodyStyle(context, size: 14, weight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              if (next != null) ...[
+                Text('Next: ${next.icon} ${next.name}', style: bodyStyle(context, size: 12.5, color: p.muted)),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(value: next.fraction, minHeight: 7, color: p.tech, backgroundColor: p.line),
+                ),
+                const SizedBox(height: 4),
+                Text('${next.have}/${next.need} ${next.ofEvents ? 'events' : 'XP'}', style: monoStyle(context, size: 10, color: p.muted)),
+              ] else
+                Text('Every milestone earned. Legend!', style: bodyStyle(context, size: 12.5, color: const Color(0xFF10B981), weight: FontWeight.w700)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        Row(children: [
+          for (final m in j.milestones)
+            Expanded(
+              child: Opacity(
+                opacity: m.earned ? 1 : 0.4,
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    color: m.earned ? const Color(0xFFFBBF24).withValues(alpha: 0.14) : p.alt,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: m.earned ? const Color(0xFFFBBF24).withValues(alpha: 0.5) : p.line),
+                  ),
+                  child: Column(children: [
+                    Text(m.icon, style: const TextStyle(fontSize: 20)),
+                    const SizedBox(height: 2),
+                    Text(m.name, textAlign: TextAlign.center, maxLines: 2, style: bodyStyle(context, size: 9, weight: FontWeight.w700)),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
       ]),
     );
   }

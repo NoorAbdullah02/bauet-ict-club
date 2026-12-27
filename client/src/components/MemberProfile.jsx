@@ -11,15 +11,7 @@ import { thumb } from '../lib/img';
 import { copyText } from '../lib/share';
 import { compressImage } from '../lib/compressImage';
 import ProfileEditModal from './ProfileEditModal';
-
-const BADGE_MAP = {
-  first: { name: 'First Step', icon: '🌱', desc: 'Attended 1st Club Event' },
-  regular: { name: 'Regular Member', icon: '⭐', desc: 'Attended 3+ Events' },
-  star: { name: 'Club Star', icon: '🏅', desc: 'Attended 5+ Events' },
-  legend: { name: 'Club Legend', icon: '🏆', desc: 'Attended 10+ Events' },
-  helper: { name: 'Team Helper', icon: '🤝', desc: 'Earned Volunteer Bonus' },
-  century: { name: 'Century Club', icon: '💯', desc: '100+ Club Points' },
-};
+import { journey } from '../lib/journey';
 
 export default function MemberProfile() {
   const { id } = useParams();
@@ -194,6 +186,7 @@ export default function MemberProfile() {
 
   const m = data.member;
   const stats = data.stats || { points: 0, eventsCount: 0, certificates: [] };
+  const jr = journey(stats);
   const cardLink = `/card/${m.id}${data.code ? `?c=${data.code}` : ''}`;
 
   return (
@@ -417,6 +410,44 @@ export default function MemberProfile() {
                   <span className="font-display text-2xl font-bold text-fg">{stats.certificates?.length || 0}</span>
                 </div>
                 <div className="mt-1 text-xs font-mono uppercase tracking-wider text-muted">Certifications</div>
+              </div>
+            </div>
+
+            {/* Journey: level ring and milestones, from real points and events only */}
+            <div className="mt-6 grid gap-5 rounded-2xl border border-line bg-gradient-to-br from-accent/5 via-bg to-tech/5 p-5 sm:grid-cols-[auto_1fr] sm:p-6">
+              <div className="flex flex-col items-center justify-center">
+                <div className="relative size-32" role="img" aria-label={`Level ${jr.level}, ${jr.pct} percent to the next level`}>
+                  <svg viewBox="0 0 120 120" className="size-full -rotate-90">
+                    <circle cx="60" cy="60" r="52" fill="none" strokeWidth="9" className="stroke-line" />
+                    <motion.circle cx="60" cy="60" r="52" fill="none" strokeWidth="9" strokeLinecap="round" className="stroke-accent"
+                      strokeDasharray={2 * Math.PI * 52} initial={{ strokeDashoffset: 2 * Math.PI * 52 }}
+                      animate={{ strokeDashoffset: 2 * Math.PI * 52 * (1 - jr.pct / 100) }} transition={{ duration: 1, ease: 'easeOut' }} />
+                  </svg>
+                  <div className="absolute inset-0 grid place-items-center text-center">
+                    <div><div className="font-mono text-[10px] uppercase tracking-widest text-muted">Level</div><div className="font-display text-4xl font-bold text-fg">{jr.level}</div></div>
+                  </div>
+                </div>
+                <p className="mt-2 text-center text-xs text-fg2"><b className="text-fg">{jr.toNext}</b> XP to level {jr.level + 1}</p>
+              </div>
+              <div className="min-w-0 self-center">
+                <h3 className="font-display text-base font-bold text-fg">Milestones</h3>
+                <div className="mt-3 flex flex-wrap gap-2.5">
+                  {jr.milestones.map((b) => (
+                    <div key={b.key} title={`${b.name}: ${b.need} ${b.of === 'events' ? 'events attended' : 'club points'}`}
+                      className={`flex w-[4.6rem] flex-col items-center gap-1 rounded-xl border p-2 text-center transition ${b.earned ? 'border-amber-400/50 bg-amber-400/10' : 'border-line bg-bg opacity-60 grayscale'}`}>
+                      <span className="text-2xl leading-none">{b.icon}</span>
+                      <span className="text-[10px] font-semibold leading-tight text-fg">{b.name}</span>
+                    </div>
+                  ))}
+                </div>
+                {jr.next ? (
+                  <div className="mt-4">
+                    <div className="flex items-center justify-between text-xs"><span className="font-medium text-fg">Next: {jr.next.icon} {jr.next.name}</span><span className="font-mono text-muted">{jr.next.have}/{jr.next.need} {jr.next.of === 'events' ? 'events' : 'XP'}</span></div>
+                    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={jr.next.pct} aria-valuemin={0} aria-valuemax={100}>
+                      <motion.div className="h-full rounded-full bg-gradient-to-r from-accent to-tech" initial={{ width: 0 }} animate={{ width: `${jr.next.pct}%` }} transition={{ duration: 0.9, ease: 'easeOut' }} />
+                    </div>
+                  </div>
+                ) : <p className="mt-4 text-xs font-semibold text-emerald-600">Every milestone earned. Legend!</p>}
               </div>
             </div>
 

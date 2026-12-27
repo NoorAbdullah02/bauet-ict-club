@@ -76,3 +76,39 @@ bool validEmail(String v) => _emailRe.hasMatch(v.trim());
 bool validBdPhone(String v) => _phoneRe.hasMatch(v.replaceAll(RegExp(r'[\s-]'), ''));
 bool validName(String v) => v.trim().length >= 2 && _nameRe.hasMatch(v.trim());
 bool validBatch(String v) => RegExp(r'^\d{1,3}$').hasMatch(v.trim());
+
+/// One milestone on a member's journey (same rules as client/src/lib/journey.js).
+class Milestone {
+  const Milestone(this.icon, this.name, this.need, this.ofEvents, this.have);
+  final String icon;
+  final String name;
+  final int need;
+  final bool ofEvents;
+  final int have;
+  bool get earned => have >= need;
+  double get fraction => (have / need).clamp(0.0, 1.0);
+}
+
+class Journey {
+  const Journey(this.level, this.into, this.milestones);
+  final int level;
+  final int into;
+  final List<Milestone> milestones;
+  int get toNext => 50 - into;
+  double get fraction => into / 50;
+  Milestone? get next => milestones.where((m) => !m.earned).firstOrNull;
+}
+
+/// A member's level and milestones, worked out only from real points and events attended.
+Journey memberJourney({required int points, required int events}) {
+  final p = points < 0 ? 0 : points;
+  final e = events < 0 ? 0 : events;
+  Milestone m(String icon, String name, int need, bool ofEvents) => Milestone(icon, name, need, ofEvents, (ofEvents ? e : p) > need ? need : (ofEvents ? e : p));
+  return Journey(p ~/ 50 + 1, p % 50, [
+    m('🌱', 'First Step', 1, true),
+    m('⭐', 'Regular', 3, true),
+    m('🏅', 'Club Star', 5, true),
+    m('🏆', 'Club Legend', 10, true),
+    m('💯', 'Century', 100, false),
+  ]);
+}
